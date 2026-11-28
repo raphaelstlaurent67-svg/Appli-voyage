@@ -284,6 +284,8 @@ function animerAuDefilement() {
     if (!e.isIntersecting) return;
     e.target.classList.add('vu');
     vu.unobserve(e.target);
+    // Une fois apparu, plus aucun délai : le survol réagit pareil sur chaque case.
+    setTimeout(() => e.target.classList.add('fini'), 1300);
   }), { rootMargin: '0px 0px -8% 0px' });
   cibles.forEach((el) => {
     const freres = [...el.parentElement.children].filter((x) => x.matches(el.tagName));
