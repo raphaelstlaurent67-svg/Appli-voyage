@@ -412,3 +412,19 @@ html.anime .destination { transition: opacity .7s cubic-bezier(.2, .7, .2, 1) va
 @media (max-width: 480px) { .verso .carte-question.petite { display: block; } }
 .recto { justify-content: center; } .recto .carte-question { flex: none; font-size: 21px; }
 @media (max-width: 480px) { .recto .carte-question { font-size: 19px; } }
+
+/* ---------- Correctifs (Raph, 2026-11-28) ---------- */
+/* Après l'apparition, aucun délai : toutes les destinations montent pareil, tout de suite. */
+html.anime .fini { transition-delay: 0ms !important; }
+.destination { transition: translate .25s ease, box-shadow .25s ease, opacity .7s ease; }
+.destination:hover { translate: 0 -4px; }
+/* Cartes des questions : seule la zone fixe de la carte capte la souris (la face qui tourne ne compte pas).
+   Avant, la face en rotation « perdait » la souris en plein tour, la carte revenait, puis repartait : ça clignotait. */
+.carte-q { position: relative; }
+.carte-q .carte-int { pointer-events: none; transition: transform .6s cubic-bezier(.4, 0, .2, 1); will-change: transform; }
+@media (hover: hover) and (pointer: fine) {
+  .carte-q .carte-int { transition: transform .6s cubic-bezier(.4, 0, .2, 1) 0s; }
+  .carte-q:hover .carte-int { transition-delay: .05s; }
+}
+html.anime .destination.fini, html:not(.anime) .destination { transition: translate .25s ease, box-shadow .25s ease; }
+html .destination.fini:hover, html:not(.anime) .destination:hover { translate: 0 -4px; }
