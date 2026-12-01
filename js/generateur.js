@@ -14,7 +14,7 @@ import { distanceM } from './exif.js';
 import * as verif from './verification.js';
 import { lienClient, formatHeure, choixRetenus, endroitsChoisis, GROUPES_CHOIX, estEnvoye } from './carnet-commun.js';
 import * as carnets from './carnets.js';
-import { DEPOT_DONNEES, DEPOT_PUBLIC } from './marque.js';
+import { DEPOT_DONNEES, DEPOT_CARNETS } from './marque.js';
 import * as aVenir from './a-venir.js';
 import * as liensDemande from './liens-demande.js';
 import { avecEssai, estEssai, ENDROITS_ESSAI } from './essai.js';
@@ -2498,7 +2498,7 @@ async function pageDonnees() {
       const b = (nom, x) => `${x === 'ok' ? '✓' : '✗'} ${nom}`;
       const ok = v.studio === 'ok' && v.pages === 'ok';
       el.classList.toggle('mauvais', !ok);
-      el.innerHTML = `${icone('lock', { taille: 14 })} Clé GitHub : ${b('Studio', v.studio)} · ${b('Pages clients', v.pages)}${ok ? '' : v.studio === 'cle' ? ' · clé refusée, change la clé' : v.pages !== 'ok' ? ` · donne aussi le dossier « ${esc(DEPOT_PUBLIC.split('/')[1])} » à ta clé (Contents : Read and write)` : ` · donne le dossier « ${esc(DEPOT_DONNEES)} » à ta clé`}`;
+      el.innerHTML = `${icone('lock', { taille: 14 })} Clé GitHub : ${b('Studio', v.studio)} · ${b('Pages clients', v.pages)}${ok ? '' : v.studio === 'cle' ? ' · clé refusée, change la clé' : v.pages !== 'ok' ? ` · donne aussi le dossier « ${esc(DEPOT_CARNETS.split('/')[1])} » à ta clé (Contents : Read and write)` : ` · donne le dossier « ${esc(DEPOT_DONNEES)} » à ta clé`}`;
     });
     app.querySelector('#sync-cle').onclick = () => { const z = app.querySelector('#zone-cle'); z.hidden = !z.hidden; };
     app.querySelector('#sync-enregistrer').onclick = async (ev) => {

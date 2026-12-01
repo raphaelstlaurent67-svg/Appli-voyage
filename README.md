@@ -139,11 +139,11 @@ Chaque soir, les choix s'ouvrent : le client choisit 1 hôtel sur 3, 1 resto sur
 
 Exemple à montrer : `carnet.html?demo` (repérage à Montréal, photos d'illustration).
 
-Comment c'est privé : le voyage et ses photos sont chiffrés (AES-256) avec une clé qui n'est que dans le lien du client, après le `#` (jamais envoyée à internet). Les fichiers chiffrés sont dans la branche `carnets` de ce dossier ; les choix du client passent chiffrés par ntfy.sh (gratuit, sans compte, gardés 12 h : le client les renvoie à chaque visite).
+Comment c'est privé : le voyage et ses photos sont chiffrés (AES-256) avec une clé qui n'est que dans le lien du client, après le `#` (jamais envoyée à internet). Les fichiers chiffrés sont dans la branche `carnets` du dossier `appli-voyage-carnets` ; les choix du client passent chiffrés par ntfy.sh (gratuit, sans compte, gardés 12 h : le client les renvoie à chaque visite).
 
 Fichiers : `carnet.html`, `js/carnet.js`, `css/carnet.css` (l'appli « Mon voyage » du client) · `js/carnets.js` (publication, côté Raph) · `js/carnet-commun.js` (chiffrement, heures, choix) · `js/carnet-demo.js` (démo).
 
-À faire une fois : la clé GitHub de l'appli doit aussi pouvoir écrire dans `Appli-voyage` (Fine-grained token > Repository access > ajouter Appli-voyage, Contents : Read and write).
+Depuis le 2026-12-01, les carnets chiffrés sont dans le dossier public à part `appli-voyage-carnets` (branche `carnets`), et plus dans ce dossier-ci. La clé GitHub de l'appli a accès à `appli-voyage-donnees` et `appli-voyage-carnets` seulement (Contents : Read and write), jamais à `Appli-voyage` : une clé volée ne peut donc pas modifier le site. La page du client regarde encore l'ancienne branche `carnets` d'ici si un carnet n'est pas trouvé.
 
 ### Réglages d'envoi et « À venir »
 - Chaque client a ses réglages : combien d'hôtels, de restos, d'activités et de bars à chaque envoi (0 = pas envoyé), quels jours, quelle heure.
