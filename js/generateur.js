@@ -18,6 +18,8 @@ import { DEPOT_DONNEES, DEPOT_CARNETS } from './marque.js';
 import * as aVenir from './a-venir.js';
 import * as liensDemande from './liens-demande.js';
 import { avecEssai, estEssai, ENDROITS_ESSAI } from './essai.js';
+import { brancherMenu, boutonMenu, fermerMenu, menuOuvert, copier } from './menu-contextuel.js';
+import { ouvrirPalette, paletteOuverte } from './palette.js';
 
 const etat = { endroits: [], voyages: [], contributeurs: [], paiements: [], carnets: [], liens: [], taux: { ...TAUX_PAR_DEFAUT }, regles: null };
 const urlsPhotos = new Map();
@@ -436,8 +438,10 @@ function rendreSide() {
       ${MENU.map(([href, ico, nom]) => lienNav(href, ico, nom, href === '#/contributeurs' && n ? `<span class="pastille-n" title="${n} à valider">${n}</span>` : '')).join('')}
     </nav>
     <div class="side-droite">
+      <button class="pilule-recherche" id="side-recherche" title="Recherche rapide (Ctrl K)">${icone('search', { taille: 15 })}<span>Rechercher</span><kbd>Ctrl K</kbd></button>
       ${pwa.dejaInstallee() ? '' : `<button class="btn ghost sm" id="side-installer">${icone('download', { taille: 14 })} Installer</button>`}
     </div>`;
+  side.querySelector('#side-recherche').onclick = ouvrirRecherche;
   const inst = side.querySelector('#side-installer');
   if (inst) inst.onclick = () => installerAppli('le Studio');
 }
@@ -729,7 +733,8 @@ function tuileVoyage(v) {
   const photo = photoCouverture(v);
   const { total } = coutVoyage(v);
   return `
-    <a class="tile" href="#/voyage/${esc(v.id)}">
+    <a class="tile avec-menu" href="#/voyage/${esc(v.id)}" data-voyage="${esc(v.id)}">
+      <span class="tile-menu">${boutonMenu()}</span>
       <div class="cv">
         ${photo ? `<img data-photo="${esc(photo)}" alt="">` : `<span class="none">${icone('route', { taille: 30, epaisseur: 1.5 })}</span>`}
         ${v.vendu ? '<span class="badge ok">Vendu</span>' : v.modele ? '<span class="badge">Modèle</span>' : v.client ? `<span class="badge">${esc(v.client)}</span>` : ''}
@@ -748,6 +753,24 @@ function tuileVoyage(v) {
 
 
 // Le projet expliqué en 30 secondes (pour Philippe, un client, un futur contributeur).
+// « À faire » : ce qui attend Raph, en un coup d'œil. Rien n'attend : les astuces pour aller vite.
+function blocAFaire() {
+  const clientsIds = new Set(etat.carnets.map((c) => c.id));
+  const demandes = etat.liens.filter((l) => l.code && !(l.carnetId && clientsIds.has(l.carnetId))).length;
+  const enCours = etat.carnets.filter((c) => c.actif).length;
+  const aVal = aValider().length;
+  const du = etat.contributeurs.reduce((n, c) => n + bilanContributeur(c).du, 0);
+  const carte = (href, ico, n, texte, sous, chaud) => `<a class="a-faire ${chaud ? 'chaud' : ''}" href="${href}"><span class="a-faire-ico">${icone(ico, { taille: 17 })}</span><span><span class="af-ligne"><b>${n}</b> ${esc(texte)}</span><small>${esc(sous)}</small></span>${icone('chevron-right', { taille: 16 })}</a>`;
+  const cartes = [
+    demandes && carte('#/clients', 'inbox', demandes, demandes > 1 ? 'demandes à traiter' : 'demande à traiter', 'Créer le client ou supprimer', true),
+    enCours && carte('#/clients', 'users', enCours, enCours > 1 ? 'clients en cours' : 'client en cours', 'Leur voyage, leur page, leurs choix'),
+    aVal && carte('#/a-valider', 'scan-search', aVal, aVal > 1 ? 'endroits à valider' : 'endroit à valider', 'Envoyés par tes éclaireurs', true),
+    du > 0 && carte('#/contributeurs/paiements', 'wallet', formatArgent(du), 'à payer', 'Missions terminées', true),
+  ].filter(Boolean);
+  if (cartes.length) return `<div class="a-faire-grille">${cartes.join('')}</div>`;
+  return `<div class="astuces">${icone('sparkles', { taille: 16 })}<span><b>Astuce :</b> <kbd>Ctrl</kbd> <kbd>K</kbd> pour tout trouver, <b>clic droit</b> sur n'importe quoi pour ses actions, <kbd>?</kbd> pour les raccourcis.</span></div>`;
+}
+
 function pageAccueil() {
   const tries = [...etat.voyages].sort((a, b) => (b.modifieLe || '').localeCompare(a.modifieLe || ''));
   const modeles = tries.filter((v) => v.modele);
@@ -758,7 +781,8 @@ function pageAccueil() {
   const vendus = etat.voyages.filter((v) => v.vendu);
   const ventes = vendus.reduce((n, v) => n + nombre(v.prixVente), 0);
   app.innerHTML = `
-    ${entete('Accueil', '', `<button class="btn" id="nouveau">${icone('plus', { taille: 15 })} Nouveau voyage</button>`)}
+    ${entete('Accueil', '', `<button class="btn ghost" id="nouveau-client-accueil">${icone('user-plus', { taille: 15 })} Nouveau client</button><button class="btn" id="nouveau">${icone('plus', { taille: 15 })} Nouveau voyage</button>`)}
+    ${blocAFaire()}
     <div class="kpis kpis-3">
       <div class="kpi"><span>${icone('map-pin', { taille: 15 })} Endroits</span><b>${utilisables.length}</b><small>${pluriel(villes.length, 'ville')}, ${pluriel(pays.length, 'pays', 'pays')}</small></div>
       <div class="kpi"><span>${icone('route', { taille: 15 })} Voyages</span><b>${clients.length}</b><small>${pluriel(modeles.length, 'modèle réutilisable', 'modèles réutilisables')}</small></div>
@@ -776,6 +800,7 @@ function pageAccueil() {
       <h2 class="titre-section">Modèles réutilisables</h2>
       <div class="tiles">${modeles.map(tuileVoyage).join('')}</div>` : ''}`;
   app.querySelector('#nouveau').onclick = creerVoyage;
+  app.querySelector('#nouveau-client-accueil').onclick = () => formulaireClient();
   const n2 = app.querySelector('#nouveau2');
   if (n2) n2.onclick = creerVoyage;
   afficherPhotos(app);
@@ -883,13 +908,13 @@ async function pageClientsStudio(voirArchives = false) {
       <section class="panel">
         <div class="panel-tete"><h3>${icone('inbox', { taille: 15 })} Demandes reçues <span class="n-pastille">${demandes.length}</span></h3><span class="aide">Un formulaire rempli. Crée le client, ou supprime si c'était un test.</span></div>
         <table class="tableau"><thead><tr><th>Nom</th><th>Destination</th><th>Reçue le</th><th></th></tr></thead><tbody>
-          ${demandes.map((l) => { const r = resumes.get(l.id); return `<tr>
+          ${demandes.map((l) => { const r = resumes.get(l.id); return `<tr class="avec-menu" data-lien="${esc(l.id)}">
             <td><b>${esc(r.nom)}</b>${l.essai ? ' <span class="etiq">Test</span>' : ''}</td>
             <td>${esc(r.dest)}${r.jours ? `, ${pluriel(r.jours, 'jour')}` : ''}</td>
             <td>${esc(dateCourteSansAn(l.recuLe))}</td>
             <td class="actions-ligne"><button class="btn sm" data-creer-client="${esc(l.id)}">${icone('user-plus', { taille: 14 })} Créer le client</button>
               <a class="btn ghost sm" href="#/demande/${esc(l.code)}">${icone('eye', { taille: 14 })} Voir</a>
-              <button class="ico-btn" data-oublier="${esc(l.id)}" title="Supprimer cette demande" aria-label="Supprimer cette demande">${icone('trash-2', { taille: 15 })}</button></td>
+              <button class="ico-btn" data-oublier="${esc(l.id)}" title="Supprimer cette demande" aria-label="Supprimer cette demande">${icone('trash-2', { taille: 15 })}</button>${boutonMenu()}</td>
           </tr>`; }).join('')}
         </tbody></table>
       </section>` : ''}
@@ -897,13 +922,14 @@ async function pageClientsStudio(voirArchives = false) {
       ${montres.map((c) => {
         const vs = voyagesDuClient(c);
         const v = vs[0];
-        return `<tr class="cliquable" data-fiche="${esc(c.id)}">
+        return `<tr class="cliquable avec-menu" tabindex="0" data-fiche="${esc(c.id)}" data-client="${esc(c.id)}">
           <td><b>${esc(nomDuClient(c))}</b>${v?.vendu ? ' <span class="etiq ok">Vendu</span>' : ''}${c.client?.courriel ? `<br><small class="doux">${esc(c.client.courriel)}</small>` : ''}</td>
           <td>${esc(destinationClient(c)) || '<span class="aide">—</span>'}</td>
           <td>${v ? `<a class="btn ghost sm" href="#/voyage/${esc(v.id)}">${icone('route', { taille: 14 })} Ouvrir</a>${vs.length > 1 ? ` <span class="aide">+${vs.length - 1}</span>` : ''}` : '<span class="aide">—</span>'}</td>
           <td class="actions-ligne">
             ${voirArchives ? `<button class="btn ghost sm" data-ressortir="${esc(c.id)}">${icone('refresh-cw', { taille: 14 })} Ressortir</button>` : `<button class="ico-btn" data-archiver="${esc(c.id)}" title="Archiver (deal fini, tout est gardé)" aria-label="Archiver">${icone('archive', { taille: 15 })}</button>`}
             <button class="ico-btn" data-supprimer="${esc(c.id)}" title="Supprimer partout" aria-label="Supprimer">${icone('trash-2', { taille: 15 })}</button>
+            ${boutonMenu()}
           </td>
         </tr>`;
       }).join('')}
@@ -918,13 +944,14 @@ async function pageClientsStudio(voirArchives = false) {
         <button class="btn ghost" id="copier-lien-public">${icone('link', { taille: 15 })} Lien public</button>
       </div>
       ${enAttente.length ? `<details class="liens-attente"><summary>${pluriel(enAttente.length, 'lien envoyé', 'liens envoyés')}, pas encore rempli${enAttente.length > 1 ? 's' : ''}</summary>
-        <ul class="liste-simple">${enAttente.map((l) => `<li><b>${esc(l.client || 'Sans nom')}</b>, envoyé le ${esc(dateCourteSansAn(l.creeLe))} <button class="ico-btn" data-oublier="${esc(l.id)}" title="Supprimer ce lien" aria-label="Supprimer ce lien">${icone('trash-2', { taille: 14 })}</button></li>`).join('')}</ul>
+        <ul class="liste-simple">${enAttente.map((l) => `<li class="avec-menu" data-lien-attente="${esc(l.id)}"><b>${esc(l.client || 'Sans nom')}</b>, envoyé le ${esc(dateCourteSansAn(l.creeLe))} <button class="ico-btn" data-oublier="${esc(l.id)}" title="Supprimer ce lien" aria-label="Supprimer ce lien">${icone('trash-2', { taille: 14 })}</button></li>`).join('')}</ul>
       </details>` : ''}
     </section>`}`;
   const parId = (id) => etat.carnets.find((c) => c.id === id);
   app.querySelector('#nouveau-client')?.addEventListener('click', () => formulaireClient());
   app.querySelectorAll('[data-fiche]').forEach((tr) => {
     tr.onclick = (ev) => { if (ev.target.closest('a, button')) return; location.hash = `#/fiche/${tr.dataset.fiche}`; };
+    tr.onkeydown = (ev) => { if (ev.key === 'Enter' && ev.target === tr) location.hash = `#/fiche/${tr.dataset.fiche}`; };
   });
   app.querySelectorAll('[data-archiver]').forEach((b) => { b.onclick = async () => { await archiverClient(parId(b.dataset.archiver), true); toast('Client archivé'); router(); }; });
   app.querySelectorAll('[data-ressortir]').forEach((b) => { b.onclick = async () => { await archiverClient(parId(b.dataset.ressortir), false); toast('Client ressorti'); location.hash = `#/fiche/${b.dataset.ressortir}`; }; });
@@ -978,7 +1005,7 @@ async function pageFicheClient(id) {
     <div class="grille-2">
       <section class="panel">
         <div class="panel-tete"><h3>${icone('route', { taille: 15 })} ${vs.length > 1 ? 'Ses voyages' : 'Son voyage'}</h3></div>
-        ${vs.length ? `<ul class="voyages-client">${vs.map((v) => `<li><a href="#/voyage/${esc(v.id)}"><b>${esc(v.titre)}</b><span>${esc([itineraire(v), v.dateDebut && dateCourte(v.dateDebut), pluriel(v.jours.length, 'jour')].filter(Boolean).join(' · '))}</span>${v.vendu ? '<span class="etiq ok">Vendu</span>' : ''}${icone('chevron-right', { taille: 16 })}</a></li>`).join('')}</ul>` : '<p class="aide">Pas encore de voyage.</p>'}
+        ${vs.length ? `<ul class="voyages-client">${vs.map((v) => `<li><a href="#/voyage/${esc(v.id)}" data-voyage="${esc(v.id)}"><b>${esc(v.titre)}</b><span>${esc([itineraire(v), v.dateDebut && dateCourte(v.dateDebut), pluriel(v.jours.length, 'jour')].filter(Boolean).join(' · '))}</span>${v.vendu ? '<span class="etiq ok">Vendu</span>' : ''}${icone('chevron-right', { taille: 16 })}</a></li>`).join('')}</ul>` : '<p class="aide">Pas encore de voyage.</p>'}
         <div class="rangee-btn" style="margin-top:12px"><button class="btn" id="nouveau-voyage">${icone('plus', { taille: 15 })} ${vs.length ? 'Nouveau voyage pour ce client' : 'Créer son voyage'}</button></div>
         ${c.actif ? '' : '<p class="aide">Il revient pour un autre voyage ? « Nouveau voyage » le ressort tout seul, avec ses coordonnées.</p>'}
       </section>
@@ -1085,6 +1112,31 @@ async function pageCarnetStudio(id) {
 }
 
 // ---------- Un voyage ----------
+// Supprimer un voyage. Le seul voyage d'un client : le client part avec (ici et sur le cell).
+function demanderSuppressionVoyage(v) {
+  const cl = clientDuVoyage(v);
+  const avecClient = cl && voyagesDuClient(cl).length <= 1;
+  ouvrirModale('Supprimer ce voyage ?', `<p>« ${esc(v.titre)} » sera supprimé pour de bon.${avecClient ? ` Le client <b>${esc(nomDuClient(cl))}</b> sera aussi supprimé, ici et sur le cell.` : ''} Tes endroits, eux, restent.</p>`, async () => {
+    if (avecClient) await supprimerClient(cl); else await effacerEt('voyages', v.id);
+    toast(avecClient ? 'Voyage et client supprimés' : 'Voyage supprimé');
+    const ici = location.hash.startsWith(`#/voyage/${v.id}`);
+    if (ici) location.hash = avecClient ? '#/clients' : '#/'; else router();
+  }, { ok: 'Supprimer', danger: true });
+}
+
+function renommerVoyage(v) {
+  ouvrirModale('Renommer le voyage', `<label class="champ"><span>Nom du voyage</span><input name="titre" required value="${esc(v.titre)}"></label>`, async (val) => {
+    const t = val.titre.trim();
+    if (!t) return false;
+    v.titre = t;
+    await sauver('voyages', v);
+    toast('Voyage renommé');
+    router();
+    return true;
+  }, { ok: 'Renommer' });
+  setTimeout(() => modale.querySelector('input')?.select(), 0);
+}
+
 function pageVoyage(id, onglet) {
   const trouve = etat.voyages.find((x) => x.id === id);
   if (!trouve) { location.hash = '#/'; return; }
@@ -1126,17 +1178,7 @@ function pageVoyage(id, onglet) {
     toast(v.modele ? 'Nouveau voyage créé à partir du modèle' : 'Copie créée');
     location.hash = `#/voyage/${copie.id}`;
   };
-  app.querySelector('#supprimer').onclick = () => {
-    // Le seul voyage d'un client : le client part avec (ici et sur le cell). Sinon, juste ce voyage.
-    const cl = clientDuVoyage(v);
-    const avecClient = cl && voyagesDuClient(cl).length <= 1;
-    ouvrirModale('Supprimer ce voyage ?', `<p>« ${esc(v.titre)} » sera supprimé pour de bon.${avecClient ? ` Le client <b>${esc(nomDuClient(cl))}</b> sera aussi supprimé, ici et sur le cell.` : ''} Tes endroits, eux, restent.</p>`, async () => {
-      clearTimeout(minuterie);
-      if (avecClient) await supprimerClient(cl); else await effacerEt('voyages', v.id);
-      toast(avecClient ? 'Voyage et client supprimés' : 'Voyage supprimé');
-      location.hash = avecClient ? '#/clients' : '#/';
-    }, { ok: 'Supprimer', danger: true });
-  };
+  app.querySelector('#supprimer').onclick = () => { clearTimeout(minuterie); demanderSuppressionVoyage(v); };
 
   const boiteDemande = app.querySelector('#demande-voyage');
   let ouvert = true;
@@ -1409,7 +1451,7 @@ function ongletItineraire(v, zone, enregistrer, majCrumb) {
         const e = endroit(it.endroitId);
         const cat = categorie(e);
         return `
-          <li class="item" draggable="true" data-item="${esc(it.id)}" style="--c:${cat.couleur}">
+          <li class="item" draggable="true" tabindex="0" data-item="${esc(it.id)}" style="--c:${cat.couleur}">
             <span class="poignee" aria-hidden="true">${icone('grip-vertical', { taille: 14 })}</span>
             <span class="vignette">${iconeCat(e?.categorie, { taille: 18 })}${e?.photos?.length ? `<img data-photo="${esc(e.photos[0])}" alt="">` : ''}<i class="item-num">${k + 1}</i></span>
             <span class="item-texte">
@@ -1549,6 +1591,89 @@ function ongletItineraire(v, zone, enregistrer, majCrumb) {
 
   function apresChangement() { enregistrer(); rendreJours(); rendreBiblio(); rendreResume(); majCarte(); majCrumb(); }
   function rendreTout() { rendreEtapes(); rendreFiltres(); rendreBiblio(); rendreJours(); rendreResume(); majCarte(); majCrumb(); }
+
+  // --- Clic droit dans l'itinéraire : un endroit de la journée, une journée, un endroit de la liste, une ville ---
+  const ouEst = (itemId) => { for (const [n, j] of v.jours.entries()) { const k = j.items.findIndex((x) => x.id === itemId); if (k >= 0) return { j, n, k }; } return null; };
+  const deplacer = (itemId, versJour, position = 'fin') => {
+    const p = ouEst(itemId);
+    if (!p) return;
+    const [it] = p.j.items.splice(p.k, 1);
+    const cible = v.jours[versJour];
+    if (position === 'debut') cible.items.unshift(it); else cible.items.push(it);
+    jourChoisi = cible.id;
+    apresChangement();
+  };
+  brancherMenu(zone, '[data-item]', (el) => {
+    const p = ouEst(el.dataset.item);
+    if (!p) return null;
+    const it = p.j.items[p.k];
+    const e = endroit(it.endroitId);
+    const carteUrl = e ? lienCarte(e) : '';
+    return { titre: e?.nom || 'Endroit', sous: `Jour ${p.n + 1}, n° ${p.k + 1}`, items: [
+      { texte: 'Monter', ico: 'arrow-up', desactive: p.k === 0, action: () => { [p.j.items[p.k - 1], p.j.items[p.k]] = [p.j.items[p.k], p.j.items[p.k - 1]]; apresChangement(); } },
+      { texte: 'Descendre', ico: 'arrow-down', desactive: p.k === p.j.items.length - 1, action: () => { [p.j.items[p.k + 1], p.j.items[p.k]] = [p.j.items[p.k], p.j.items[p.k + 1]]; apresChangement(); } },
+      p.n > 0 && { texte: `Mettre au jour ${p.n}`, ico: 'chevron-left', action: () => { deplacer(it.id, p.n - 1); toast(`Déplacé au jour ${p.n}`); } },
+      p.n < v.jours.length - 1 && { texte: `Mettre au jour ${p.n + 2}`, ico: 'chevron-right', action: () => { deplacer(it.id, p.n + 1, 'debut'); toast(`Déplacé au jour ${p.n + 2}`); } },
+      '-',
+      { texte: it.noteClient ? 'Modifier le conseil' : 'Écrire un conseil pour le client', ico: 'pencil', action: () => { const c = zone.querySelector(`[data-note="${CSS.escape(it.id)}"]`); c?.focus(); c?.select(); } },
+      carteUrl && { texte: 'Ouvrir dans Google Maps', ico: 'map', action: () => window.open(carteUrl, '_blank', 'noopener') },
+      e && { texte: e.coupDeCoeur ? 'Retirer le coup de cœur' : 'Coup de cœur', ico: 'heart', coche: !!e.coupDeCoeur, action: async () => { e.coupDeCoeur = !e.coupDeCoeur; await sauver('endroits', e); apresChangement(); } },
+      '-',
+      it.choixClient ? { texte: 'Choisi par le client : reste dans le voyage', ico: 'lock', desactive: true } : { texte: 'Retirer du voyage', ico: 'x', danger: true, raccourci: 'Suppr', action: () => { p.j.items.splice(p.k, 1); apresChangement(); toast('Retiré du voyage'); } },
+    ] };
+  });
+  brancherMenu(zone, '[data-jour]', (el) => {
+    const n = v.jours.findIndex((x) => x.id === el.dataset.jour);
+    const j = v.jours[n];
+    if (!j) return null;
+    const retirables = j.items.filter((it) => !it.choixClient);
+    return { titre: `Jour ${n + 1}${j.titre ? `, ${j.titre}` : ''}`, sous: `${pluriel(j.items.length, 'endroit')}${etapeDe(v, j).ville ? ` à ${etapeDe(v, j).ville}` : ''}`, items: [
+      { texte: 'Choisir ce jour (la liste de droite suit)', ico: 'check', coche: j.id === jourChoisi, action: () => choisirJour(j.id) },
+      { texte: 'Donner un titre', ico: 'pencil', action: () => zone.querySelector(`[data-titre-jour="${CSS.escape(j.id)}"]`)?.focus() },
+      j.items.length > 2 && { texte: 'Meilleur ordre', ico: 'route', action: () => { j.items = meilleurOrdre(j.items); apresChangement(); toast('Journée remise dans le meilleur ordre'); } },
+      '-',
+      retirables.length && { texte: 'Vider la journée', ico: 'trash-2', danger: true, action: () => ouvrirModale(`Vider le jour ${n + 1} ?`, `<p>${pluriel(retirables.length, 'endroit')} retiré${retirables.length > 1 ? 's' : ''} de cette journée. Tes endroits, eux, restent.</p>`, () => { j.items = j.items.filter((it) => it.choixClient); apresChangement(); toast('Journée vidée'); }, { ok: 'Vider', danger: true }) },
+    ] };
+  });
+  brancherMenu(zone, '[data-endroit]', (el) => {
+    const e = endroit(el.dataset.endroit);
+    if (!e) return null;
+    const jour = v.jours.find((j) => j.id === jourChoisi);
+    const n = v.jours.indexOf(jour);
+    const carteUrl = lienCarte(e);
+    return { titre: e.nom, sous: [e.sousType || e.type || categorie(e).nom, e.ville].filter(Boolean).join(', '), items: [
+      jour && { texte: `Ajouter au jour ${n + 1}`, ico: 'plus', raccourci: 'Entrée', action: () => el.querySelector('[data-ajouter]')?.click() },
+      n >= 0 && n < v.jours.length - 1 && { texte: `Ajouter au jour ${n + 2}`, ico: 'plus', action: () => { v.jours[n + 1].items.push({ id: db.nouvelId(), endroitId: e.id, noteClient: '' }); apresChangement(); toast(`Ajouté au jour ${n + 2}`); } },
+      '-',
+      { texte: e.coupDeCoeur ? 'Retirer le coup de cœur' : 'Coup de cœur', ico: 'heart', coche: !!e.coupDeCoeur, action: async () => { e.coupDeCoeur = !e.coupDeCoeur; await sauver('endroits', e); rendreBiblio(); } },
+      carteUrl && { texte: 'Ouvrir dans Google Maps', ico: 'map', action: () => window.open(carteUrl, '_blank', 'noopener') },
+      e.contacts?.site && { texte: 'Ouvrir son site', ico: 'globe', action: () => window.open(lienWeb(e.contacts.site), '_blank', 'noopener') },
+      { texte: 'Copier le nom', ico: 'copy', action: async () => toast((await copier(e.nom)) ? 'Nom copié' : 'Copie impossible') },
+    ] };
+  });
+  brancherMenu(zone, '[data-etape]', (el) => {
+    const i = v.etapes.findIndex((x) => x.id === el.dataset.etape);
+    if (i < 0) return null;
+    const et = v.etapes[i];
+    const btn = (sel) => () => el.querySelector(sel)?.click();
+    return { titre: et.ville || et.pays || 'Ville du parcours', sous: pluriel(et.jours, 'jour'), items: [
+      { texte: 'Monter', ico: 'arrow-up', desactive: i === 0, action: btn('[data-bouger="-1"]') },
+      { texte: 'Descendre', ico: 'arrow-down', desactive: i === v.etapes.length - 1, action: btn('[data-bouger="1"]') },
+      { texte: 'Un jour de plus', ico: 'plus', action: () => { et.jours = Math.min(60, (+et.jours || 1) + 1); synchroniserJours(v); enregistrer(); rendreTout(); } },
+      { texte: 'Un jour de moins', ico: 'minus', desactive: et.jours <= 1, action: () => { et.jours = Math.max(1, (+et.jours || 1) - 1); synchroniserJours(v); enregistrer(); rendreTout(); } },
+      '-',
+      { texte: 'Retirer cette ville', ico: 'x', danger: true, action: btn('[data-retirer]') },
+    ] };
+  });
+  // Touche Suppr sur un endroit de la journée (après l'avoir cliqué) : retiré.
+  zone.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Delete' || ev.target.closest('input, textarea')) return;
+    const li = ev.target.closest('[data-item]');
+    const p = li && ouEst(li.dataset.item);
+    if (!p || p.j.items[p.k].choixClient) return;
+    ev.preventDefault();
+    p.j.items.splice(p.k, 1); apresChangement(); toast('Retiré du voyage');
+  });
   rendreTout();
 }
 
@@ -2207,7 +2332,7 @@ function pageVentes(periode) {
     <section class="panel">
       <div class="panel-tete"><h3>Itinéraires vendus</h3></div>
       ${vendus.length ? `<table class="tableau"><thead><tr><th>Date</th><th>Voyage</th><th>Client</th><th class="num">Prix</th></tr></thead><tbody>
-        ${vendus.map((x) => `<tr><td>${esc(dateCourte(x.date))}</td><td><a class="lien-tableau" href="#/voyage/${esc(x.v.id)}/infos">${esc(x.v.titre)}</a></td><td class="doux">${esc(x.v.client || '')}</td><td class="num">${formatCAD(x.prix)}</td></tr>`).join('')}
+        ${vendus.map((x) => `<tr class="avec-menu" data-voyage="${esc(x.v.id)}"><td>${esc(dateCourte(x.date))}</td><td><a class="lien-tableau" href="#/voyage/${esc(x.v.id)}/infos">${esc(x.v.titre)}</a></td><td class="doux">${esc(x.v.client || '')}</td><td class="num">${formatCAD(x.prix)}</td></tr>`).join('')}
       </tbody></table>` : '<p class="vide-ligne">Aucun itinéraire vendu pour l\'instant.</p>'}
     </section>`;
 }
@@ -2287,7 +2412,7 @@ function ongletListeContrib(zone, bilans) {
         const villeProche = b.villes.find((x) => !x.complete);
         const nbBonus = b.villes.filter((x) => x.complete).length;
         return `
-        <section class="panel contrib">
+        <section class="panel contrib" data-contrib="${esc(c.id)}">
           <div class="contrib-tete">
             <span class="avatar">${initiales(c.nom)}</span>
             <div class="contrib-nom"><b>${esc(c.nom)} ${(() => { const n = verif.confianceContributeur(c, etat.endroits); return n == null ? '' : `<span class="confiance ${n >= 85 ? 'vert' : n >= 50 ? 'orange' : 'rouge'}" title="Note de confiance, d'après la vérification de ses endroits et tes refus">${icone(n >= 85 ? 'shield-check' : 'shield-alert', { taille: 13 })} Confiance ${n}/100</span>`; })()}</b><small>${esc([c.ville, c.pays].filter(Boolean).join(', ') || 'Ville non précisée')}${c.contact ? `, ${esc(c.contact)}` : ''}</small></div>
@@ -2295,6 +2420,7 @@ function ongletListeContrib(zone, bilans) {
               <button class="btn ${b.du > 0 ? '' : 'ghost'} sm" data-payer="${esc(c.id)}" ${b.du > 0 ? '' : 'disabled'}>${icone('banknote', { taille: 14 })} ${b.du > 0 ? `Payer ${formatArgent(b.du)}` : 'Rien à payer'}</button>
               <button class="btn ghost sm" data-invitation="${esc(c.id)}">${icone('link', { taille: 14 })} Son lien</button>
               <button class="ico-btn" data-modifier="${esc(c.id)}" aria-label="Modifier">${icone('pencil', { taille: 15 })}</button>
+              ${boutonMenu()}
             </div>
           </div>
           <div class="missions">
@@ -2566,7 +2692,7 @@ function ongletSoumissions(zone) {
         const cat = categorie(e);
         const c = etat.contributeurs.find((x) => x.id === e.contributeurId);
         return `
-          <article class="panel soum" style="--c:${cat.couleur}">
+          <article class="panel soum" style="--c:${cat.couleur}" data-soum="${esc(e.id)}">
             <div class="soum-photo">${iconeCat(e.categorie, { taille: 26, epaisseur: 1.5 })}${e.photos?.length ? `<img data-photo="${esc(e.photos[0])}" alt="">` : ''}${e.photos?.length > 1 ? `<span class="soum-nb">${e.photos.length} photos</span>` : ''}</div>
             <div class="soum-corps">
               <span class="c-cat">${iconeCat(e.categorie, { taille: 12 })}${esc([cat.nom, e.sousType || e.type, e.complexe ? 'trajet complexe, compte double' : ''].filter(Boolean).join(', '))}</span>
@@ -2634,7 +2760,7 @@ function ongletPaiements(zone, bilans) {
       <section class="panel">
         <div class="panel-tete"><h3>Historique</h3></div>
         ${tries.length ? `<table class="tableau"><thead><tr><th>Date</th><th>Éclaireur</th><th>Note</th><th class="num">Montant</th><th></th></tr></thead><tbody>
-          ${tries.map((p) => `<tr><td>${esc(dateCourte(p.date))}</td><td>${esc(nom(p.contributeurId))}</td><td class="doux">${esc(p.note || '')}</td><td class="num">${formatArgent(nombre(p.montant))}</td><td><button class="ico-btn rouge" data-effacer-paiement="${esc(p.id)}" aria-label="Effacer">${icone('trash-2', { taille: 14 })}</button></td></tr>`).join('')}
+          ${tries.map((p) => `<tr data-paiement="${esc(p.id)}"><td>${esc(dateCourte(p.date))}</td><td>${esc(nom(p.contributeurId))}</td><td class="doux">${esc(p.note || '')}</td><td class="num">${formatArgent(nombre(p.montant))}</td><td><button class="ico-btn rouge" data-effacer-paiement="${esc(p.id)}" aria-label="Effacer">${icone('trash-2', { taille: 14 })}</button></td></tr>`).join('')}
         </tbody></table>` : '<p class="vide-ligne">Aucun paiement noté.</p>'}
       </section>
     </div>`;
@@ -2857,12 +2983,224 @@ async function synchroniser(forcer = false) {
 setInterval(() => synchroniser(), 120000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') synchroniser(); });
 
+// ---------- Clic droit partout (et appui long sur écran tactile) ----------
+// Chaque chose a son menu : voyage, client, demande, éclaireur, paiement, endroit à valider.
+// Le même menu s'ouvre avec le bouton « ⋯ » de la ligne. Maj + clic droit : menu du navigateur.
+const nouvelOnglet = (hash) => window.open(`${location.pathname}${location.search}${hash}`, '_blank', 'noopener');
+const voyageParId = (id) => etat.voyages.find((v) => v.id === id);
+const clientParId = (id) => etat.carnets.find((c) => c.id === id);
+
+function itemsVoyage(v) {
+  const cl = clientDuVoyage(v);
+  return {
+    titre: v.titre,
+    sous: [cl ? nomDuClient(cl) : v.modele ? 'Modèle' : '', itineraire(v)].filter(Boolean).join(' · '),
+    items: [
+      { texte: 'Ouvrir', ico: 'arrow-right', raccourci: 'Entrée', action: () => { location.hash = `#/voyage/${v.id}`; } },
+      { texte: 'Ouvrir dans un nouvel onglet', ico: 'external-link', action: () => nouvelOnglet(`#/voyage/${v.id}`) },
+      { texte: 'Voir la page client', ico: 'eye', action: () => { location.hash = `#/voyage/${v.id}/client`; } },
+      cl && { texte: `Fiche de ${nomDuClient(cl)}`, ico: 'user', action: () => { location.hash = `#/fiche/${cl.id}`; } },
+      '-',
+      { texte: 'Renommer', ico: 'pencil', action: () => renommerVoyage(v) },
+      { texte: v.modele ? 'Utiliser ce modèle' : 'Dupliquer', ico: 'copy', action: async () => { const copie = dupliquer(v); await sauver('voyages', copie); toast(v.modele ? 'Nouveau voyage créé à partir du modèle' : 'Copie créée'); location.hash = `#/voyage/${copie.id}`; } },
+      { texte: v.vendu ? 'Plus vendu' : 'Marquer vendu', ico: 'banknote', coche: v.vendu, action: async () => { v.vendu = !v.vendu; v.venduLe = v.vendu ? v.venduLe || aujourdhui() : ''; await sauver('voyages', v); toast(v.vendu ? 'Marqué comme vendu' : 'Plus marqué comme vendu'); router(); } },
+      { texte: v.modele ? 'Retirer des modèles' : 'Faire un modèle réutilisable', ico: 'layers', coche: v.modele, action: async () => { v.modele = !v.modele; await sauver('voyages', v); toast(v.modele ? 'Ajouté aux modèles' : 'Retiré des modèles'); router(); } },
+      cl && cl.actif && { texte: 'Archiver le client', ico: 'archive', action: async () => { await archiverClient(cl, true); toast('Client archivé'); router(); } },
+      '-',
+      { texte: 'Supprimer', ico: 'trash-2', danger: true, raccourci: 'Suppr', action: () => demanderSuppressionVoyage(v) },
+    ],
+  };
+}
+
+function itemsClient(c) {
+  const v = voyageDuCarnet(c);
+  const cl = c.client || {};
+  const lien = lienClient(new URL('../', location.href).href, c.id, c.cle);
+  return {
+    titre: nomDuClient(c),
+    sous: [c.actif ? 'En cours' : 'Archivé', destinationClient(c)].filter(Boolean).join(' · '),
+    items: [
+      { texte: 'Ouvrir la fiche', ico: 'user', raccourci: 'Entrée', action: () => { location.hash = `#/fiche/${c.id}`; } },
+      v && { texte: 'Ouvrir son voyage', ico: 'route', action: () => { location.hash = `#/voyage/${v.id}`; } },
+      { texte: 'Nouveau voyage pour ce client', ico: 'plus', action: async () => { if (!c.actif) await archiverClient(c, false); const nv = await nouveauVoyagePour(c); toast('Voyage créé'); location.hash = `#/voyage/${nv.id}`; } },
+      { texte: 'Modifier', ico: 'pencil', action: () => formulaireClient(c) },
+      '-',
+      { texte: 'Copier le lien de sa page', ico: 'link', action: async () => toast((await copier(lien)) ? 'Lien copié' : 'Copie impossible') },
+      { texte: 'Voir sa page', ico: 'eye', action: () => window.open(lienPageClient(c), '_blank', 'noopener') },
+      cl.courriel && { texte: 'Copier son courriel', ico: 'mail', action: async () => toast((await copier(cl.courriel)) ? 'Courriel copié' : 'Copie impossible') },
+      cl.courriel && { texte: 'Lui écrire', ico: 'mail', action: () => { location.href = `mailto:${cl.courriel}`; } },
+      '-',
+      { texte: c.actif ? 'Archiver' : 'Ressortir', ico: c.actif ? 'archive' : 'refresh-cw', action: async () => { await archiverClient(c, c.actif); toast(c.actif ? 'Client ressorti' : 'Client archivé'); router(); } },
+      { texte: 'Supprimer partout', ico: 'trash-2', danger: true, action: () => confirmerSuppressionClient(c, location.hash || '#/clients') },
+    ],
+  };
+}
+
+async function oublierEtRedessiner(id, texte = 'Supprimé') {
+  await liensDemande.oublierLien(id);
+  etat.liens = (await db.tous('liens')).filter((l) => !l.efface);
+  toast(texte);
+  router();
+}
+
+function brancherMenusStudio() {
+  brancherMenu(app, '[data-voyage]', (el) => { const v = voyageParId(el.dataset.voyage); return v ? itemsVoyage(v) : null; });
+  brancherMenu(app, '[data-client]', (el) => { const c = clientParId(el.dataset.client); return c ? itemsClient(c) : null; });
+  brancherMenu(app, '[data-lien]', (el) => {
+    const l = etat.liens.find((x) => x.id === el.dataset.lien);
+    if (!l) return null;
+    return { titre: el.querySelector('b')?.textContent || 'Demande', sous: 'Demande reçue', items: [
+      { texte: 'Créer le client', ico: 'user-plus', action: () => el.querySelector('[data-creer-client]')?.click() },
+      { texte: 'Voir la demande', ico: 'eye', action: () => { location.hash = `#/demande/${l.code}`; } },
+      '-',
+      { texte: 'Supprimer la demande', ico: 'trash-2', danger: true, action: () => ouvrirModale('Supprimer cette demande ?', '<p>Elle ne reviendra pas. Pratique pour tes tests.</p>', () => oublierEtRedessiner(l.id, 'Demande supprimée'), { ok: 'Supprimer', danger: true }) },
+    ] };
+  });
+  brancherMenu(app, '[data-lien-attente]', (el) => {
+    const l = etat.liens.find((x) => x.id === el.dataset.lienAttente);
+    if (!l) return null;
+    return { titre: l.client || 'Lien envoyé', sous: 'Pas encore rempli', items: [
+      { texte: 'Copier le lien à nouveau', ico: 'copy', action: async () => toast((await copier(liensDemande.urlLien(new URL('../', location.href).href, l))) ? 'Lien copié' : 'Copie impossible') },
+      '-',
+      { texte: 'Supprimer ce lien', ico: 'trash-2', danger: true, action: () => oublierEtRedessiner(l.id) },
+    ] };
+  });
+  brancherMenu(app, '[data-contrib]', (el) => {
+    const c = etat.contributeurs.find((x) => x.id === el.dataset.contrib);
+    if (!c) return null;
+    const b = bilanContributeur(c);
+    return { titre: c.nom, sous: [c.ville, c.pays].filter(Boolean).join(', '), items: [
+      { texte: 'Modifier', ico: 'pencil', action: () => formulaireContributeur(c) },
+      { texte: 'Son lien', ico: 'link', action: () => montrerInvitation(c) },
+      { texte: 'Nouvelle mission', ico: 'plane', action: () => formulaireMission(c.id) },
+      b.du > 0 && { texte: `Payer ${formatArgent(b.du)}`, ico: 'banknote', action: () => formulairePaiement(c.id) },
+      '-',
+      { texte: 'Supprimer cet éclaireur', ico: 'trash-2', danger: true, action: () => ouvrirModale(`Supprimer ${esc(c.nom)} ?`, '<p>Ses missions et ses paiements notés partent aussi. Ses endroits déjà acceptés restent dans tes endroits.</p>', async () => {
+        await effacerEt('contributeurs', c.id);
+        for (const p of etat.paiements.filter((x) => x.contributeurId === c.id)) await effacerEt('paiements', p.id);
+        for (const e of etat.endroits.filter((x) => x.contributeurId === c.id && x.statut === 'en_attente')) { await db.effacer('endroits', e.id); sync.marquer(sync.cheminEndroit(e)); }
+        etat.endroits = etat.endroits.filter((x) => !(x.contributeurId === c.id && x.statut === 'en_attente'));
+        toast('Éclaireur supprimé'); router();
+      }, { ok: 'Supprimer', danger: true }) },
+    ] };
+  });
+  brancherMenu(app, '[data-mission]', (el) => {
+    const [cid, mid] = el.dataset.mission.split('|');
+    const c = etat.contributeurs.find((x) => x.id === cid);
+    const m = c?.missions?.find((x) => x.id === mid);
+    if (!m) return null;
+    return { titre: m.ville || 'Mission', sous: STATUTS_MISSION[m.statut], items: [
+      { texte: 'Modifier', ico: 'pencil', action: () => formulaireMission(cid, mid) },
+      ...Object.entries(STATUTS_MISSION).map(([k, nom]) => ({ texte: nom, ico: '', coche: m.statut === k, action: async () => { m.statut = k; await sauver('contributeurs', c); toast(`Mission : ${nom.toLowerCase()}`); router(); } })),
+      '-',
+      { texte: 'Supprimer la mission', ico: 'trash-2', danger: true, action: async () => { c.missions = c.missions.filter((x) => x.id !== mid); await sauver('contributeurs', c); toast('Mission supprimée'); router(); } },
+    ] };
+  });
+  brancherMenu(app, '[data-paiement]', (el) => [
+    { texte: 'Effacer ce paiement', ico: 'trash-2', danger: true, action: () => el.querySelector('[data-effacer-paiement]')?.click() },
+  ]);
+  brancherMenu(app, '[data-soum]', (el) => {
+    const e = etat.endroits.find((x) => x.id === el.dataset.soum);
+    if (!e) return null;
+    return { titre: e.nom, sous: [e.ville, e.pays].filter(Boolean).join(', '), items: [
+      { texte: 'Vérifier en détail', ico: 'scan-search', action: () => ouvrirRapport(e.id) },
+      { texte: 'Accepter', ico: 'check', action: () => el.querySelector('[data-accepter]')?.click() },
+      lienCarte(e) && { texte: 'Ouvrir dans Google Maps', ico: 'map', action: () => window.open(lienCarte(e), '_blank', 'noopener') },
+      '-',
+      { texte: 'Refuser', ico: 'x', danger: true, action: () => demanderRefus(e.id) },
+    ] };
+  });
+  // Ailleurs sur la page : les actions générales.
+  brancherMenu(app.parentElement, '.app', (el, cible) => (cible.closest('a[href], img, .side') ? null : { items: [
+    { texte: 'Recherche rapide', ico: 'search', raccourci: 'Ctrl K', action: ouvrirRecherche },
+    '-',
+    { texte: 'Nouveau client', ico: 'user-plus', raccourci: 'C', action: () => formulaireClient() },
+    { texte: 'Nouveau voyage', ico: 'route', raccourci: 'N', action: creerVoyage },
+    '-',
+    { texte: 'Synchroniser maintenant', ico: 'refresh-cw', action: async () => { toast('Synchronisation…'); const n = await synchroniser(true); toast(n === null ? 'Pas de réseau : ça repartira tout seul' : 'À jour'); } },
+    { texte: 'Raccourcis clavier', ico: 'info', raccourci: '?', action: montrerRaccourcis },
+  ] }), { toucher: false });
+}
+
+// ---------- Recherche rapide (Ctrl+K) et raccourcis clavier ----------
+function ouvrirRecherche() {
+  ouvrirPalette(() => {
+    const aller = (h) => () => { location.hash = h; };
+    const pages = MENU.map(([href, ico, nom]) => ({ groupe: 'Pages', titre: nom, ico, action: aller(href), vide: true, poids: 2 }))
+      .concat([{ groupe: 'Pages', titre: 'Clients archivés', ico: 'archive', action: aller('#/clients/archives'), mots: 'archives' }, { groupe: 'Pages', titre: 'À valider', ico: 'inbox', action: aller('#/a-valider'), mots: 'eclaireurs endroits' }]);
+    const actions = [
+      { groupe: 'Actions', titre: 'Nouveau client', ico: 'user-plus', raccourci: 'C', action: () => formulaireClient(), vide: true, poids: 4 },
+      { groupe: 'Actions', titre: 'Nouveau voyage', ico: 'route', raccourci: 'N', action: creerVoyage, vide: true, poids: 4 },
+      { groupe: 'Actions', titre: 'Copier le lien du formulaire public', ico: 'link', mots: 'demande formulaire', action: async () => toast((await copier(new URL('../demande.html', location.href).href)) ? 'Lien public copié' : 'Copie impossible') },
+      { groupe: 'Actions', titre: 'Ajouter un éclaireur', ico: 'users', action: () => formulaireContributeur() },
+      { groupe: 'Actions', titre: 'Synchroniser maintenant', ico: 'refresh-cw', mots: 'sync actualiser', action: () => synchroniser(true).then(() => toast('À jour')) },
+      { groupe: 'Actions', titre: 'Raccourcis clavier', ico: 'info', raccourci: '?', action: montrerRaccourcis },
+    ];
+    const clients = [...etat.carnets].sort((a, b) => (b.modifieLe || '').localeCompare(a.modifieLe || '')).map((c, k) => ({
+      groupe: 'Clients', titre: nomDuClient(c), sous: [c.actif ? '' : 'Archivé', destinationClient(c), c.client?.courriel].filter(Boolean).join(' · '),
+      mots: [c.client?.courriel, c.client?.tel].join(' '), ico: 'user', action: aller(`#/fiche/${c.id}`), vide: c.actif && k < 5, poids: c.actif ? 3 : 0,
+    }));
+    const voyages = [...etat.voyages].sort((a, b) => (b.modifieLe || '').localeCompare(a.modifieLe || '')).map((v, k) => ({
+      groupe: 'Voyages', titre: v.titre, sous: [v.modele ? 'Modèle' : v.client, itineraire(v)].filter(Boolean).join(' · '), ico: 'route', action: aller(`#/voyage/${v.id}`), vide: k < 4, poids: 1,
+    }));
+    const eclaireurs = etat.contributeurs.map((c) => ({ groupe: 'Éclaireurs', titre: c.nom, sous: [c.ville, c.pays].filter(Boolean).join(', '), ico: 'users', action: aller('#/contributeurs') }));
+    return [...actions, ...clients, ...voyages, ...pages, ...eclaireurs];
+  });
+}
+
+const RACCOURCIS = [
+  ['Ctrl K', 'Recherche rapide : clients, voyages, pages'],
+  ['C', 'Nouveau client'],
+  ['N', 'Nouveau voyage'],
+  ['/', 'Chercher dans la page'],
+  ['G puis A', 'Aller à l’accueil'],
+  ['G puis C', 'Aller aux clients'],
+  ['G puis E', 'Aller aux éclaireurs'],
+  ['G puis V', 'Aller aux ventes'],
+  ['G puis D', 'Aller à Mes données'],
+  ['Clic droit', 'Toutes les actions sur un voyage, un client, une demande…'],
+  ['Maj + clic droit', 'Menu habituel du navigateur'],
+  ['Échap', 'Fermer une fenêtre ou un menu'],
+];
+function montrerRaccourcis() {
+  ouvrirModale('Raccourcis clavier', `<ul class="raccourcis">${RACCOURCIS.map(([k, t]) => `<li><span>${k.split(' ').map((x) => (x === 'puis' || x === '+' ? `<i>${x}</i>` : `<kbd>${esc(x)}</kbd>`)).join(' ')}</span><b>${esc(t)}</b></li>`).join('')}</ul>`, () => true, { ok: 'Compris' });
+}
+
+let touchePrecedente = { k: '', t: 0 };
+document.addEventListener('keydown', (ev) => {
+  // Ctrl+K (ou Cmd+K sur Mac) : partout, même dans un champ.
+  if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === 'k') { ev.preventDefault(); fermerMenu(false); ouvrirRecherche(); return; }
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented) return;
+  const ecrit = ev.target.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]');
+  if (ecrit || !modale.hidden || menuOuvert() || paletteOuverte()) return;
+  const k = ev.key.toLowerCase();
+  const apresG = touchePrecedente.k === 'g' && Date.now() - touchePrecedente.t < 1200;
+  touchePrecedente = { k, t: Date.now() };
+  if (apresG) {
+    const cible = { a: '#/', c: '#/clients', e: '#/contributeurs', v: '#/ventes', d: '#/donnees' }[k];
+    if (cible) { ev.preventDefault(); location.hash = cible; }
+    return;
+  }
+  if (k === 'c') { ev.preventDefault(); formulaireClient(); }
+  else if (k === 'n') { ev.preventDefault(); creerVoyage(); }
+  else if (ev.key === '?') { ev.preventDefault(); montrerRaccourcis(); }
+  else if (k === '/') {
+    const champ = app.querySelector('input[type=search], #recherche');
+    ev.preventDefault();
+    if (champ) champ.focus(); else ouvrirRecherche();
+  } else if ((ev.key === 'Delete' || ev.key === 'Backspace') && document.activeElement?.closest?.('[data-voyage]')) {
+    const v = voyageParId(document.activeElement.closest('[data-voyage]').dataset.voyage);
+    if (v) { ev.preventDefault(); demanderSuppressionVoyage(v); }
+  }
+});
+
 // ---------- Démarrage ----------
 // Permet d'installer le Studio comme une appli sur l'ordinateur (et de l'ouvrir sans internet).
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register(new URL('../sw.js', import.meta.url), { updateViaCache: 'none' }).then((reg) => reg.update().catch(() => {})).catch(() => {});
 }
 rouvrirALAccueil();
+brancherMenusStudio();
 window.addEventListener('hashchange', router);
 app.addEventListener('dragstart', (ev) => {
   const e = ev.target.closest?.('[data-endroit]');

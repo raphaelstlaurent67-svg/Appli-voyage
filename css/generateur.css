@@ -936,3 +936,46 @@ a, button, .navBtn, .tile, .kpi, img { -webkit-user-select: none; user-select: n
 .voyages-client a b { flex: none; }
 .voyages-client a span:not(.etiq) { flex: 1; min-width: 0; color: var(--dim2); font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lien-archives { margin: 4px 0 18px; }
+
+/* ---------- Navigation à la souris : clic droit, « ⋯ », recherche rapide ---------- */
+.tile { position: relative; }
+.tile-menu { position: absolute; z-index: 2; top: 8px; right: 8px; }
+.tile-menu .btn-menu { background: rgba(255, 255, 255, 0.92); color: var(--tx); box-shadow: 0 1px 3px rgba(26, 33, 48, 0.18); }
+.tile-menu .btn-menu:hover { background: #fff; }
+.tile.menu-cible { outline-offset: 3px; }
+tr.menu-cible { outline: 2px solid var(--ac); outline-offset: -2px; }
+tr.menu-cible td { background: var(--ac-fond); }
+.tableau tr.avec-menu td.actions-ligne .btn-menu { margin-left: 2px; }
+.contrib .head-actions .btn-menu { margin-left: 2px; }
+.pilule-recherche { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 12px; border-radius: 9px; border: 1px solid var(--ln2); background: var(--p2); color: var(--dim2); font: inherit; font-size: 13px; cursor: pointer; transition: border-color .15s, background .15s; }
+.pilule-recherche:hover { border-color: var(--ac); background: var(--p1); color: var(--tx); }
+.pilule-recherche kbd { font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; border: 1px solid var(--ln2); border-radius: 5px; padding: 3px 5px; background: var(--p1); }
+@media (max-width: 700px) { .pilule-recherche span, .pilule-recherche kbd { display: none; } .pilule-recherche { padding: 0 9px; } }
+.raccourcis { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.raccourcis li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 7px 2px; border-bottom: 1px solid var(--ln); }
+.raccourcis li:last-child { border-bottom: 0; }
+.raccourcis li b { font-weight: 500; color: var(--tx); text-align: right; }
+.raccourcis kbd { font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1; border: 1px solid var(--ln2); border-bottom-width: 2px; border-radius: 6px; padding: 4px 7px; background: var(--p1); color: var(--tx); }
+.raccourcis i { font-style: normal; color: var(--dim2); font-size: 12px; }
+/* Fenêtres : petite entrée douce */
+.mod { animation: mod-entree .16s cubic-bezier(.2, .8, .2, 1); }
+@keyframes mod-entree { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+@media (prefers-reduced-motion: reduce) { .mod { animation: none; } }
+/* Lignes cliquables : on voit qu'on peut cliquer */
+.tableau tr.cliquable { cursor: pointer; transition: background .12s; }
+.tableau tr.cliquable:hover td { background: var(--p2); }
+a.tile:focus-visible, tr.cliquable:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+/* Accueil : ce qui attend */
+.a-faire-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.a-faire { display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 16px; background: var(--p1); border: 1px solid var(--ln); border-radius: var(--rayon); color: var(--tx); text-decoration: none; box-shadow: var(--ombre-douce); transition: border-color .15s, transform .15s, box-shadow .15s; }
+.a-faire:hover { border-color: var(--ac); transform: translateY(-1px); box-shadow: 0 10px 24px rgba(26, 33, 48, 0.08); }
+.a-faire > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 600; }
+.a-faire b { font-size: 18px; }
+.a-faire small { color: var(--dim2); font-weight: 500; font-size: 12.5px; }
+.a-faire > svg { color: var(--dim2); }
+.a-faire-ico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--p2); color: var(--dim); flex: none; }
+.a-faire.chaud .a-faire-ico { background: var(--ac); color: #fff; }
+.astuces { display: flex; align-items: center; gap: 10px; padding: 12px 16px; margin-bottom: 18px; border-radius: var(--rayon); background: var(--ac-fond); color: var(--dim); font-size: 13.5px; }
+.astuces > svg { color: var(--ac); flex: none; }
+.astuces kbd { font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; border: 1px solid var(--ln2); border-bottom-width: 2px; border-radius: 5px; padding: 3px 5px; background: var(--p1); color: var(--tx); }
+.af-ligne b { margin-right: 3px; }

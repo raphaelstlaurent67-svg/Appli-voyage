@@ -6,6 +6,7 @@
 
 import './clavier.js';
 import { tirerPourRecharger } from './tirer.js';
+import { glisserPourFermer } from './glisser-fermer.js';
 tirerPourRecharger();
 import { TAXONOMIE } from './taxonomie.js';
 import { icone, iconeCat } from './icones.js';
@@ -622,6 +623,8 @@ function ouvrirFiche(itemId) {
   const points = feuille.querySelectorAll('.fiche-points i');
   if (d && points.length) d.addEventListener('scroll', () => { const n = Math.round(d.scrollLeft / d.clientWidth); points.forEach((p, k) => p.classList.toggle('on', k === n)); }, { passive: true });
   feuille.querySelectorAll('[data-fermer]').forEach((b) => { b.onclick = fermerFiche; });
+  // Sur le cell : glisser la fiche vers le bas pour la fermer.
+  if (window.matchMedia('(max-width: 719px)').matches) glisserPourFermer(feuille.querySelector('.fiche'), () => { feuille.classList.remove('ouverte'); feuille.hidden = true; feuille.innerHTML = ''; }, { fond: feuille.querySelector('.voile') });
 }
 function fermerFiche() {
   feuille.classList.remove('ouverte');

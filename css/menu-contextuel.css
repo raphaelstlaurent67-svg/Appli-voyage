@@ -1,0 +1,71 @@
+/* Menu clic droit / appui long, et recherche rapide (Ctrl+K). Partagé par le Studio et l'appli.
+   Les couleurs suivent le thème de la page quand il existe (variables du Studio ou de l'appli). */
+.menu-ctx {
+  --m-fond: var(--p1, var(--surface, #fff));
+  --m-texte: var(--tx, var(--encre, #1a2130));
+  --m-doux: var(--dim2, var(--doux, #7d8494));
+  --m-survol: var(--p2, var(--surface-2, #f4f3ef));
+  --m-ligne: var(--ln, var(--bordure, rgba(28, 36, 52, .09)));
+  --m-rouge: var(--bad, var(--danger, #c03221));
+  position: fixed; z-index: 3000; min-width: 220px; max-width: min(320px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px); overflow-y: auto;
+  padding: 5px; border-radius: 12px; background: var(--m-fond); color: var(--m-texte);
+  border: 1px solid var(--m-ligne);
+  box-shadow: 0 1px 2px rgba(20, 24, 33, .06), 0 12px 32px rgba(20, 24, 33, .18);
+  font-family: inherit; font-size: 14px;
+  opacity: 0; transform: scale(.96); transition: opacity .12s ease-out, transform .12s ease-out;
+  -webkit-user-select: none; user-select: none;
+}
+.menu-ctx.visible { opacity: 1; transform: none; }
+.menu-ctx.sortie { opacity: 0; transition-duration: .1s; }
+.menu-ctx-titre { padding: 8px 10px 6px; display: flex; flex-direction: column; gap: 1px; border-bottom: 1px solid var(--m-ligne); margin-bottom: 4px; }
+.menu-ctx-titre b { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-ctx-titre small { color: var(--m-doux); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-ctx-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 10px;
+  border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.menu-ctx-item:hover, .menu-ctx-item:focus-visible, .menu-ctx-item:focus { background: var(--m-survol); outline: none; }
+.menu-ctx-item[disabled] { opacity: .45; cursor: default; }
+.menu-ctx-ico { width: 16px; display: grid; place-items: center; color: var(--m-doux); flex: none; }
+.menu-ctx-texte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-ctx-item kbd { font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; color: var(--m-doux); border: 1px solid var(--m-ligne); border-radius: 5px; padding: 3px 5px; background: none; }
+.menu-ctx-item.danger, .menu-ctx-item.danger .menu-ctx-ico { color: var(--m-rouge); }
+.menu-ctx-item.danger:hover, .menu-ctx-item.danger:focus { background: rgba(192, 50, 33, .08); }
+.menu-ctx-sep { height: 1px; margin: 4px 6px; background: var(--m-ligne); }
+.menu-cible { outline: 2px solid var(--ac, var(--accent, #136f63)); outline-offset: 2px; border-radius: 10px; }
+@media (pointer: coarse) {
+  .menu-ctx { min-width: 240px; font-size: 15.5px; border-radius: 14px; }
+  .menu-ctx-item { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .menu-ctx { transition: none; transform: none; } }
+
+/* Bouton « ⋯ » qui ouvre le même menu (montré au survol sur ordinateur, toujours sur tactile). */
+.btn-menu { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--dim2, var(--doux, #7d8494)); cursor: pointer; flex: none; }
+.btn-menu:hover, .btn-menu:focus-visible { background: var(--p3, var(--surface-3, #ebe9e3)); color: var(--tx, var(--encre, #1a2130)); outline: none; }
+@media (hover: hover) {
+  .avec-menu .btn-menu { opacity: 0; transition: opacity .12s; }
+  .avec-menu:hover .btn-menu, .avec-menu:focus-within .btn-menu, .avec-menu.menu-cible .btn-menu { opacity: 1; }
+}
+
+/* Recherche rapide (Ctrl+K) */
+.palette-fond { position: fixed; inset: 0; z-index: 2500; background: rgba(26, 33, 48, .3); backdrop-filter: blur(3px); display: flex; justify-content: center; align-items: flex-start; padding: 12vh 16px 16px; animation: palette-fond .12s ease-out; }
+.palette { width: min(620px, 100%); max-height: 70vh; display: flex; flex-direction: column; background: var(--p1, #fff); color: var(--tx, #1a2130); border: 1px solid var(--ln2, rgba(28, 36, 52, .17)); border-radius: 16px; box-shadow: 0 24px 60px rgba(20, 24, 33, .28); overflow: hidden; animation: palette .14s ease-out; }
+.palette-champ { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--ln, rgba(28, 36, 52, .09)); color: var(--dim2, #7d8494); }
+.palette-champ input, .palette-champ input:focus { flex: 1; border: 0 !important; outline: none !important; box-shadow: none !important; background: none !important; height: auto; border-radius: 0; font: inherit; font-size: 17px; color: var(--tx, #1a2130); padding: 0; min-width: 0; }
+.palette-champ kbd, .palette-pied kbd { font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; border: 1px solid var(--ln2, #ccc); border-radius: 5px; padding: 3px 5px; color: var(--dim2, #7d8494); }
+.palette-liste { overflow-y: auto; padding: 6px; margin: 0; list-style: none; }
+.palette-groupe { padding: 10px 10px 4px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--dim2, #7d8494); }
+.palette-item { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; cursor: pointer; }
+.palette-item.actif { background: var(--ac-fond, rgba(19, 111, 99, .09)); }
+.palette-item .ico { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--p2, #f4f3ef); color: var(--dim, #4f5868); flex: none; }
+.palette-item.actif .ico { background: var(--ac, #136f63); color: #fff; }
+.palette-item .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.palette-item .txt b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-item .txt small { color: var(--dim2, #7d8494); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-item kbd { font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; border: 1px solid var(--ln2, #ccc); border-radius: 5px; padding: 3px 5px; color: var(--dim2, #7d8494); }
+.palette-vide { padding: 22px; text-align: center; color: var(--dim2, #7d8494); }
+.palette-pied { display: flex; gap: 14px; padding: 9px 16px; border-top: 1px solid var(--ln, rgba(28, 36, 52, .09)); font-size: 12px; color: var(--dim2, #7d8494); }
+@keyframes palette { from { opacity: 0; transform: translateY(-6px) scale(.985); } }
+@keyframes palette-fond { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .palette, .palette-fond { animation: none; } }
