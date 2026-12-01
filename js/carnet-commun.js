@@ -9,10 +9,10 @@
 //   après le « # » : un navigateur n'envoie jamais cette partie à internet.
 //   Sur GitHub, il n'y a donc que du charabia illisible.
 
-// Où sont publiés les carnets chiffrés : une branche à part du dossier public de l'appli.
-// (Le site ne change pas : cette branche sert seulement à garder les carnets.)
-import { DEPOT_PUBLIC as DEPOT_CARNETS } from './marque.js';
-export { DEPOT_CARNETS };
+// Où sont publiés les carnets chiffrés : la branche « carnets » d'un dossier public à part (appli-voyage-carnets).
+import { DEPOT_CARNETS, DEPOT_PUBLIC } from './marque.js';
+// Avant le 2026-12-01, les carnets étaient dans une branche du dossier de l'appli : on y regarde encore au besoin.
+export { DEPOT_CARNETS, DEPOT_PUBLIC as ANCIEN_DEPOT_CARNETS };
 export const BRANCHE_CARNETS = 'carnets';
 // Le petit service gratuit (sans compte) par lequel les choix du client reviennent à Raph.
 // Ce qui y passe est chiffré avec la même clé : illisible pour tout le monde sauf Raph.

@@ -22,7 +22,7 @@ import { dateLongue, formatHeure, choixRetenus, GROUPES_CHOIX, estEnvoye } from 
 import * as aVenir from './a-venir.js';
 import * as liensDemande from './liens-demande.js';
 import * as essai from './essai.js';
-import { DEPOT_DONNEES, DEPOT_PUBLIC, MARQUE, ALERTE } from './marque.js';
+import { DEPOT_DONNEES, DEPOT_CARNETS, MARQUE, ALERTE } from './marque.js';
 import { messageAppel, messageRelance, messageRappelFiche, lienTexto, lienCourriel } from './appel.js';
 import { PHRASES, PITCH_FR, LANGUES, langueDuPays, voixPays, urgences } from './phrases.js';
 import { ENVIES, decoder, nuits as nuitsEntre } from './code-demande.js';
@@ -2479,7 +2479,7 @@ function texteCle(v) {
   const bout = (nom, x) => `${icone(x === 'ok' ? 'check' : 'x', { taille: 13 })} ${nom}`;
   const ok = v.studio === 'ok' && v.pages === 'ok';
   const conseil = ok ? '' : v.studio === 'cle' ? '<small>Clé refusée : colle la nouvelle clé (Changer la clé)</small>'
-    : v.pages !== 'ok' ? `<small>Sur GitHub, donne aussi à ta clé le dossier « ${esc(DEPOT_PUBLIC.split('/')[1])} » (Contents : Read and write)</small>`
+    : v.pages !== 'ok' ? `<small>Sur GitHub, donne aussi à ta clé le dossier « ${esc(DEPOT_CARNETS.split('/')[1])} » (Contents : Read and write)</small>`
     : `<small>Sur GitHub, donne à ta clé le dossier « ${esc(DEPOT_DONNEES)} » (Contents : Read and write)</small>`;
   return `<p class="etat-branche ${ok ? '' : 'mauvais'}" id="etat-cle">${icone('lock', { taille: 16 })}<span><b>Clé GitHub : ${bout('Studio', v.studio)} · ${bout('Pages clients', v.pages)}</b>${conseil}</span></p>`;
 }

@@ -93,7 +93,9 @@ async function chargerDonnees() {
   if (DEMO) return (await import('./carnet-demo.js')).demo();
   let octets = null;
   try {
-    const r = await fetch(`${commun.urlPublique(id)}?t=${Math.floor(Date.now() / 60000)}`, { cache: 'no-store' });
+    const t = `?t=${Math.floor(Date.now() / 60000)}`;
+    let r = await fetch(`${commun.urlPublique(id)}${t}`, { cache: 'no-store' });
+    if (r.status === 404) r = await fetch(`${commun.urlPublique(id, 'c', commun.ANCIEN_DEPOT_CARNETS)}${t}`, { cache: 'no-store' });
     if (r.ok) { octets = new Uint8Array(await r.arrayBuffer()); mettreEnCache(`c-${id}`, octets); }
   } catch (_) { /* pas de réseau */ }
   if (!octets) octets = await lireCache(`c-${id}`);
@@ -109,7 +111,8 @@ function urlPhoto(p) {
     urls.set(p, (async () => {
       let octets = await lireCache(`p-${p}`);
       if (!octets) {
-        const r = await fetch(commun.urlPublique(id, p));
+        let r = await fetch(commun.urlPublique(id, p));
+        if (r.status === 404) r = await fetch(commun.urlPublique(id, p, commun.ANCIEN_DEPOT_CARNETS));
         if (!r.ok) return '';
         octets = new Uint8Array(await r.arrayBuffer());
         mettreEnCache(`p-${p}`, octets);
