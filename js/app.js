@@ -29,6 +29,7 @@ import { ENVIES, decoder, nuits as nuitsEntre } from './code-demande.js';
 import * as autour from './autour.js';
 import * as styleAppli from './style-appli.js';
 import { pageCarte } from './carte-contact.js';
+import { glisserPourFermer } from './glisser-fermer.js';
 
 styleAppli.couleurBarre();
 
@@ -199,36 +200,9 @@ function fermerFeuille(anime = false) {
   setTimeout(fin, 220);
 }
 
-// Glisser la feuille vers le bas pour la fermer.
+// Glisser la feuille vers le bas pour la fermer (le fond s'éclaircit avec le doigt).
 function activerGlissement(panneau) {
-  let debutY = null;
-  let dy = 0;
-  let debutTemps = 0;
-  panneau.addEventListener('touchstart', (ev) => {
-    if (panneau.scrollTop > 0 && !ev.target.closest('.feuille-entete')) { debutY = null; return; }
-    debutY = ev.touches[0].clientY;
-    dy = 0;
-    debutTemps = Date.now();
-    panneau.style.transition = 'none';
-  }, { passive: true });
-  panneau.addEventListener('touchmove', (ev) => {
-    if (debutY == null) return;
-    dy = ev.touches[0].clientY - debutY;
-    if (dy > 0) {
-      panneau.style.transform = `translateY(${dy}px)`;
-      if (ev.cancelable) ev.preventDefault();
-    }
-  }, { passive: false });
-  const relacher = () => {
-    if (debutY == null) return;
-    debutY = null;
-    const rapide = dy > 40 && dy / Math.max(1, Date.now() - debutTemps) > 0.5;
-    if (dy > 110 || rapide) { fermerFeuille(true); return; }
-    panneau.style.transition = 'transform .2s ease-out';
-    panneau.style.transform = '';
-  };
-  panneau.addEventListener('touchend', relacher);
-  panneau.addEventListener('touchcancel', relacher);
+  glisserPourFermer(panneau, () => fermerFeuille(false), { fond: feuille.querySelector('.feuille-fond'), poignee: '.feuille-entete' });
 }
 
 function filtrerFeuille(texte) {
@@ -646,6 +620,13 @@ document.addEventListener('click', (ev) => {
   }
 }, true);
 function appuiLong(racine, selecteur, quandAppui) {
+  // À l'ordinateur, le clic droit ouvre le même menu (Maj + clic droit : menu du navigateur).
+  racine.addEventListener('contextmenu', (ev) => {
+    const el = ev.target.closest(selecteur);
+    if (!el || ev.shiftKey || ev.target.closest('input, textarea')) return;
+    ev.preventDefault();
+    quandAppui(el);
+  });
   let minuterie = null;
   let depart = null;
   let declenche = false;
@@ -1552,6 +1533,7 @@ async function pageClients(onglet = 'clients') {
       <ul class="liste-choix">
         ${ligneMenu('ouvrir', 'user', 'Ouvrir')}
         ${c.actif && c.id !== actif ? ligneMenu('reperage', 'map-pin', 'Mettre en repérage') : ''}
+        ${ligneMenu('lien', 'link', 'Copier le lien de sa page')}
         ${ligneMenu('fini', c.actif ? 'archive' : 'refresh-cw', c.actif ? 'Archiver' : 'Ressortir (nouveau voyage)')}
         ${ligneMenu('selection', 'list', 'Sélectionner plusieurs')}
         ${ligneMenu('supprimer', 'trash-2', 'Supprimer', 'ligne-danger')}
@@ -1561,6 +1543,7 @@ async function pageClients(onglet = 'clients') {
       if (!b) return;
       const act = b.dataset.action;
       if (act === 'ouvrir') { fermerFeuille(); aller(`#/carnet/${c.id}`); }
+      else if (act === 'lien') { const url = carnets.lien(c); try { await navigator.clipboard.writeText(url); toast('Lien copié'); } catch (_) { window.prompt('Copie ce lien :', url); } fermerFeuille(); }
       else if (act === 'reperage') { await db.ecrireReglage('carnetActif', c.id); fermerFeuille(); toast(`${c.client?.prenom || 'Client'} en repérage`); pageClients(); }
       else if (act === 'fini') { c.actif = !c.actif; c.modifieLe = new Date().toISOString(); await db.ecrire('carnets', c); sync.marquer(sync.cheminCarnet(c.id)); fermerFeuille(); toast(c.actif ? 'Client ressorti' : 'Client archivé'); pageClients(); }
       else if (act === 'selection') { fermerFeuille(); entrerSelection(c.id); }
@@ -1647,13 +1630,28 @@ async function ongletDemandes(zone, liens) {
     ouvrirFeuille(`${enteteFeuille(esc(l.nom || l.client || 'Demande'))}
       <ul class="liste-choix">
         ${l.code ? ligneMenu('voir', 'inbox', 'Ouvrir la demande') : ''}
+        ${l.code && !l.carnetId ? ligneMenu('client', 'user-plus', 'Ajouter comme client') : ''}
+        ${l.carnetId ? ligneMenu('fiche', 'user', 'Voir le client') : ''}
+        ${!l.code && l.cle ? ligneMenu('recopier', 'copy', 'Copier le lien à nouveau') : ''}
         ${ligneMenu('effacer', 'trash-2', 'Supprimer', 'ligne-danger')}
       </ul>
       ${confirmerHtml('Supprimer cette demande ?', l.code ? '' : 'Le lien ne marchera plus.', 'Supprimer')}`, async (ev) => {
       const b = ev.target.closest('[data-action]');
       if (!b) return;
       if (b.dataset.action === 'voir') { fermerFeuille(); aller(`#/demande/${l.id}`); }
-      else if (b.dataset.action === 'effacer') montrerConfirmer(b);
+      else if (b.dataset.action === 'fiche') { fermerFeuille(); aller(`#/carnet/${l.carnetId}`); }
+      else if (b.dataset.action === 'client') {
+        let d = null;
+        try { d = await decoder(l.code); } catch (_) { toast('Demande illisible'); return; }
+        const c = await clientDepuisDemande(l, d);
+        fermerFeuille(); toast('Client ajouté (aussi dans le Studio)'); aller(`#/carnet/${c.id}`);
+      } else if (b.dataset.action === 'recopier') {
+        const courriel = await db.lireReglage('courrielFiche', '');
+        const tel = await db.lireReglage('telFiche', '');
+        const url = liensDemande.urlLien(location.href, l, { pour: courriel, tel });
+        try { await navigator.clipboard.writeText(url); toast('Lien copié'); } catch (_) { window.prompt('Copie ce lien :', url); }
+        fermerFeuille();
+      } else if (b.dataset.action === 'effacer') montrerConfirmer(b);
       else if (b.dataset.action === 'non') cacherConfirmer();
       else if (b.dataset.action === 'oui') { await liensDemande.oublierLien(l.id); fermerFeuille(); toast('Demande supprimée'); pageClients('demandes'); }
     });
