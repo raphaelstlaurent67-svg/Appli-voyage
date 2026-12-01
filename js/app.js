@@ -1460,9 +1460,10 @@ async function pageClients(onglet = 'clients') {
 
   // ----- Onglet Clients -----
   const sousTitre = (c) => [c.ville, nbChoix(c) ? plur(nbChoix(c), 'choix', 'choix') : ''].filter(Boolean).join(' · ');
-  zone.innerHTML = tous.length ? `
-    <ul class="carnets" id="carnets">
-      ${tous.map((c) => `
+  // En cours d'abord ; les clients archivés (deal fini) sont rangés en bas, gardés pour un prochain voyage.
+  const enCours = tous.filter((c) => c.actif);
+  const archives = tous.filter((c) => !c.actif);
+  const ligneClient = (c) => `
         <li><a class="carnet-ligne" href="#/carnet/${esc(c.id)}" data-id="${esc(c.id)}">
           <span class="coche-rond" aria-hidden="true">${icone('check', { taille: 16, epaisseur: 3 })}</span>
           <span class="carnet-avatar">${esc((c.client?.nom || c.client?.prenom || '').charAt(0).toUpperCase()) || icone('user', { taille: 20 })}</span>
@@ -1470,9 +1471,14 @@ async function pageClients(onglet = 'clients') {
             <b>${esc(c.client?.nom || c.client?.prenom || 'Nouveau client')}</b>
             ${sousTitre(c) ? `<small>${esc(sousTitre(c))}</small>` : ''}
           </span>
-          ${c.id === actif && c.actif ? '<span class="pastille-direct">En repérage</span>' : !c.actif ? '<span class="pastille-fini">Terminé</span>' : ''}
+          ${c.id === actif && c.actif ? '<span class="pastille-direct">En repérage</span>' : !c.actif ? '<span class="pastille-fini">Archivé</span>' : ''}
           ${icone('chevron-right', { taille: 18 })}
-        </a></li>`).join('')}
+        </a></li>`;
+  zone.innerHTML = tous.length ? `
+    <ul class="carnets" id="carnets">
+      ${enCours.map(ligneClient).join('')}
+      ${enCours.length ? '' : '<li class="aide-archives">Aucun client en cours.</li>'}
+      ${archives.length ? `<li class="titre-archives">Archivés <small>${archives.length}</small></li>${archives.map(ligneClient).join('')}` : ''}
     </ul>
     <div class="barre-selection" id="barre-selection" hidden>
       <button type="button" class="bouton-secondaire" id="sel-annuler">Annuler</button>
@@ -1546,7 +1552,7 @@ async function pageClients(onglet = 'clients') {
       <ul class="liste-choix">
         ${ligneMenu('ouvrir', 'user', 'Ouvrir')}
         ${c.actif && c.id !== actif ? ligneMenu('reperage', 'map-pin', 'Mettre en repérage') : ''}
-        ${ligneMenu('fini', c.actif ? 'circle-check-big' : 'refresh-cw', c.actif ? 'Marquer terminé' : 'Remettre en cours')}
+        ${ligneMenu('fini', c.actif ? 'archive' : 'refresh-cw', c.actif ? 'Archiver' : 'Ressortir (nouveau voyage)')}
         ${ligneMenu('selection', 'list', 'Sélectionner plusieurs')}
         ${ligneMenu('supprimer', 'trash-2', 'Supprimer', 'ligne-danger')}
       </ul>
@@ -1556,7 +1562,7 @@ async function pageClients(onglet = 'clients') {
       const act = b.dataset.action;
       if (act === 'ouvrir') { fermerFeuille(); aller(`#/carnet/${c.id}`); }
       else if (act === 'reperage') { await db.ecrireReglage('carnetActif', c.id); fermerFeuille(); toast(`${c.client?.prenom || 'Client'} en repérage`); pageClients(); }
-      else if (act === 'fini') { c.actif = !c.actif; c.modifieLe = new Date().toISOString(); await db.ecrire('carnets', c); sync.marquer(sync.cheminCarnet(c.id)); fermerFeuille(); toast(c.actif ? 'Remis en cours' : 'Marqué terminé'); pageClients(); }
+      else if (act === 'fini') { c.actif = !c.actif; c.modifieLe = new Date().toISOString(); await db.ecrire('carnets', c); sync.marquer(sync.cheminCarnet(c.id)); fermerFeuille(); toast(c.actif ? 'Client ressorti' : 'Client archivé'); pageClients(); }
       else if (act === 'selection') { fermerFeuille(); entrerSelection(c.id); }
       else if (act === 'supprimer') montrerConfirmer(b);
       else if (act === 'non') cacherConfirmer();
@@ -1698,10 +1704,13 @@ const NOM_STYLE = { eco: 'Économique', moyen: 'Confort', luxe: 'Luxe' };
 const plur = (n, mot, pl = `${mot}s`) => `${n} ${n > 1 ? pl : mot}`;
 const jolieDate = (s, opts = { day: 'numeric', month: 'long', year: 'numeric' }) => (s ? new Date(`${s}T12:00:00`).toLocaleDateString('fr-CA', opts) : '');
 
+// Supprime le client partout : ici, dans le Studio (avec son voyage), et sa demande ne revient pas.
 async function effacerCarnet(c) {
-  await db.effacer('carnets', c.id);
+  await db.effacerAvecTrace('carnets', c.id);
   if ((await db.lireReglage('carnetActif', null)) === c.id) await db.ecrireReglage('carnetActif', null);
   sync.marquer(sync.cheminCarnet(c.id));
+  for (const l of await db.tous('liens')) if (!l.efface && (l.carnetId === c.id || l.id === c.lienId)) await liensDemande.oublierLien(l.id);
+  carnets.retirerPage(c.id);
 }
 
 // Crée le client (son carnet) à partir de sa demande. Le Studio relie tout seul le carnet et le voyage (même prénom).
@@ -1907,7 +1916,7 @@ async function pageCarnet(id, sous) {
       </div>
       <label class="champ"><span>Ton cell</span><input id="c-tel" type="tel" value="${esc(c.tel ?? telDefaut)}"></label>
       <label class="interrupteur">
-        <span><b>Repérage terminé</b></span>
+        <span><b>Archiver ce client</b><small>Deal fini : il est rangé dans « Archivés », tout est gardé</small></span>
         <input type="checkbox" id="c-fini" ${c.actif ? '' : 'checked'}>
         <i aria-hidden="true"></i>
       </label>
@@ -2485,14 +2494,29 @@ function texteCle(v) {
 }
 
 // Au démarrage : recevoir ce qui manque (ex. : nouveau téléphone), puis envoyer ce qui attend.
+// Ensuite, chaque fois que l'appli revient à l'écran (au plus une fois par minute) : les clients
+// créés, archivés ou supprimés dans le Studio arrivent ici tout seuls.
+let derniereReception = 0;
 async function demarrerEnvoi() {
   if (!(await sync.lireConfig())) return;
+  derniereReception = Date.now();
   try {
+    const signature = async () => (await db.tous('carnets')).map((c) => `${c.id}:${c.modifieLe}`).sort().join('|');
+    const avant = await signature();
     const { nouveaux } = await sync.recevoir(['endroits', 'villes', 'photos', 'carnets', 'carnets-choix', 'liens']);
-    if (nouveaux) { await charger(); if (!location.hash || location.hash === '#/') router(); }
+    const clientsChanges = avant !== (await signature());
+    if (nouveaux || clientsChanges) {
+      await charger();
+      // On redessine seulement une liste (jamais une page où l'on écrit, ni par-dessus un menu ouvert).
+      const h = location.hash || '#/';
+      if (['#/', '#/clients', '#/demandes'].includes(h) && feuille.hidden && !document.body.classList.contains('mode-selection')) router();
+    }
   } catch (_) { /* on réessaiera */ }
   sync.envoyerBientot(300);
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && Date.now() - derniereReception > 60000) demarrerEnvoi();
+});
 
 // ---------- Démarrage ----------
 document.querySelectorAll('[data-ico]').forEach((el) => { el.innerHTML = icone(el.dataset.ico, { taille: +(el.dataset.taille || 24), epaisseur: 1.8 }); });

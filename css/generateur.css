@@ -920,3 +920,19 @@ a, button, .navBtn, .tile, .kpi, img { -webkit-user-select: none; user-select: n
 .renta-resultat > div:first-child b { color: var(--ac); }
 .renta-resultat > .perte b { color: var(--bad); }
 @media (max-width: 760px) { .renta-grille, .renta-grille .form-grille { grid-template-columns: 1fr; } }
+
+/* Clients : actions par ligne, archivés, fiche client */
+.actions-ligne { text-align: right; white-space: nowrap; }
+.actions-ligne .ico-btn, .actions-ligne .btn { vertical-align: middle; }
+.tableau-clients td { vertical-align: middle; }
+.n-pastille { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 99px; background: var(--ac); color: #fff; font-size: .72rem; font-weight: 700; }
+.rouge-confirmer, .ico-btn.rouge-confirmer { color: var(--bad) !important; background: var(--bad-fond) !important; }
+.rouge-texte { color: var(--bad) !important; margin-top: 12px; }
+.liens-attente { margin-top: 12px; }
+.liens-attente summary { cursor: pointer; color: var(--dim2); font-size: .9rem; }
+.voyages-client { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.voyages-client a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--ln2); border-radius: 10px; color: inherit; text-decoration: none; }
+.voyages-client a:hover { border-color: var(--ac); }
+.voyages-client a b { flex: none; }
+.voyages-client a span:not(.etiq) { flex: 1; min-width: 0; color: var(--dim2); font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lien-archives { margin: 4px 0 18px; }

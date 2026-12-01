@@ -157,7 +157,7 @@ async function contenuPour(chemin) {
     return v ? texteVersBase64(JSON.stringify(v, null, 1)) : null;
   }
   if (dossier === 'carnets') {
-    const c = await db.lire('carnets', id);
+    const c = await db.lireBrut('carnets', id); // une trace « effacée » part aussi
     return c ? texteVersBase64(JSON.stringify(c, null, 1)) : null;
   }
   if (dossier === 'liens') {
@@ -165,7 +165,7 @@ async function contenuPour(chemin) {
     return l ? texteVersBase64(JSON.stringify(l, null, 1)) : null;
   }
   if (dossier === 'studio') {
-    return texteVersBase64(JSON.stringify(await db.tous(id), null, 1));
+    return texteVersBase64(JSON.stringify(await db.tousBruts(id), null, 1));
   }
   return null;
 }
@@ -252,8 +252,14 @@ export async function recevoir(dossiers = ['endroits', 'villes', 'photos', 'cont
       const c = objet && (await db.lire('carnets', objet.id));
       if (c && (objet.choix?.recuLe || '') > (c.choix?.recuLe || '')) { c.choix = objet.choix; await db.ecrire('carnets', c); }
     } else if (dossier === 'carnets') {
-      const actuel = await db.lire('carnets', objet.id);
-      if (!actuel || (objet.modifieLe || '') > (actuel.modifieLe || '')) {
+      const actuel = await db.lireBrut('carnets', objet.id);
+      if (objet.efface) {
+        // Client supprimé sur l'autre appareil : supprimé ici aussi, toujours.
+        if (!actuel?.efface) await db.ecrire('carnets', objet);
+      } else if (actuel?.efface) {
+        // Supprimé ici : la suppression gagne, on la renvoie.
+        marquer(f.path);
+      } else if (!actuel || (objet.modifieLe || '') > (actuel.modifieLe || '')) {
         // Les choix les plus récents du client restent, d'où qu'ils viennent.
         if (actuel && (actuel.choix?.recuLe || '') > (objet.choix?.recuLe || '')) objet.choix = actuel.choix;
         await db.ecrire('carnets', objet);
@@ -272,10 +278,15 @@ export async function recevoir(dossiers = ['endroits', 'villes', 'photos', 'cont
       }
     } else if (dossier === 'studio') {
       const magasin = f.path.slice(7, -5);
+      let renvoyer = false;
       for (const x of Array.isArray(objet) ? objet : []) {
-        const actuel = await db.lire(magasin, x.id);
-        if (!actuel || (x.modifieLe || '') > (actuel.modifieLe || '')) await db.ecrire(magasin, x);
+        if (!x?.id) continue;
+        const actuel = await db.lireBrut(magasin, x.id);
+        // Une suppression gagne toujours : la chose ne revient jamais.
+        if (actuel?.efface) { if (!x.efface) renvoyer = true; continue; }
+        if (x.efface || !actuel || (x.modifieLe || '') > (actuel.modifieLe || '')) await db.ecrire(magasin, x);
       }
+      if (renvoyer) marquer(f.path);
     } else {
       const magasin = dossier === 'villes' ? 'villes' : 'endroits';
       const actuel = await db.lire(magasin, objet.id);
@@ -301,8 +312,10 @@ export async function recevoir(dossiers = ['endroits', 'villes', 'photos', 'cont
   const presents = new Set((r.donnees.tree || []).map((f) => f.path));
   for (const chemin of Object.keys(shas)) {
     const dossier = chemin.split('/')[0];
-    if (presents.has(chemin) || file.has(chemin) || !['endroits', 'villes', 'photos'].includes(dossier) || !dossiers.includes(dossier)) continue;
+    if (presents.has(chemin) || file.has(chemin) || !['endroits', 'villes', 'photos', 'carnets'].includes(dossier) || !dossiers.includes(dossier)) continue;
     const id = decodeURIComponent(chemin.slice(dossier.length + 1).replace(/\.(json|jpg)$/, ''));
+    // Un client effacé ailleurs (ancienne façon) : on garde une trace, pour retirer aussi son voyage.
+    if (dossier === 'carnets') { await db.effacerAvecTrace('carnets', id); delete shas[chemin]; continue; }
     await db.effacer(dossier === 'villes' ? 'villes' : dossier === 'photos' ? 'photos' : 'endroits', id);
     delete shas[chemin];
   }
