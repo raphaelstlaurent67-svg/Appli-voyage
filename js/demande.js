@@ -12,9 +12,8 @@ import { ENVIES, encoder, nuits } from './code-demande.js';
 import { ideesPour, aDesIdees, traduireIdee } from './idees-pays.js';
 import * as pwa from './installer.js';
 import { CONTACT } from './contact.js';
-import { RELAIS, canalDemande, chiffrerJson, enBase64Url, deposerRelais } from './carnet-commun.js';
+import { RELAIS, canalDemande, chiffrerJson, enBase64Url, deposerRelais, sceller } from './carnet-commun.js';
 import { MARQUE, DEMANDE_PUBLIQUE, ALERTE } from './marque.js';
-import { messageAppel, lienTexto, lienCourriel } from './appel.js';
 import { photo, photoPays, galeriePays, PHOTOS_FOND } from './photos.js';
 
 const fiche = document.getElementById('fiche');
@@ -1178,22 +1177,21 @@ function marquerErreur(champ, message) {
   return undefined;
 }
 
-// Notification instantanée sur le téléphone de Raph (appli ntfy). Rien de privé : pas de courriel ni de téléphone.
+// Notification instantanée sur le téléphone de Raph (appli ntfy).
+// Ce canal d'alerte est lisible par qui connaît son nom (il est dans le code public) : on n'y met
+// donc RIEN de personnel (ni nom, ni courriel, ni téléphone). Toucher l'alerte ouvre la demande
+// dans l'appli, où les boutons Appeler / Texto / Courriel sont prêts.
 async function alerter(suspect = '') {
   if (!ALERTE) return false;
-  const prenom = d.nom.trim().split(/\s+/)[0].slice(0, 30);
   const ou = d.pays.length ? d.pays.map((x) => x.nom).join(', ') : d.regions.join(', ') || 'destination à définir';
   const jours = totalJours();
   const n = totalVoyageurs();
-  const texte = `${prenom} · ${ou}${jours ? ` · ${jours} jours` : ''} · ${n} voyageur${n > 1 ? 's' : ''}${d.telephone.trim() ? ' · touche pour lui texter' : ''}`;
-  // Boutons dans la notification : Texto (ou Courriel) déjà écrit pour proposer un appel, et l'agenda.
-  const message = messageAppel({ nom: d.nom, langue: d.langue });
-  const tel = d.telephone.trim();
-  const contact = tel ? ['Texto', lienTexto(tel, message)] : d.courriel.trim() ? ['Courriel', lienCourriel(d.courriel, d.langue, message)] : null;
-  const actions = [contact && `view, ${contact[0]}, ${contact[1]}`, 'view, Mon agenda, https://calendar.google.com/calendar/r/week', `view, Voir la demande, ${new URL('./#/demandes', location.href).href}`].filter(Boolean).join('; ');
+  const texte = `${ou}${jours ? ` · ${jours} jours` : ''} · ${n} voyageur${n > 1 ? 's' : ''} · touche pour l'ouvrir`;
+  const voir = new URL('./#/demandes', location.href).href;
+  const actions = [`view, Voir la demande, ${voir}`, 'view, Mon agenda, https://calendar.google.com/calendar/r/week'].join('; ');
   const q = new URLSearchParams({
     title: `${MODE_TEST ? '(Essai) ' : ''}${suspect ? '(À vérifier) ' : ''}Nouvelle demande de voyage${LIEN ? '' : ' · site'}`, tags: 'airplane', priority: 'high',
-    click: contact ? contact[1] : new URL('./#/demandes', location.href).href,
+    click: voir,
     actions,
   });
   // Réessaie si le réseau du client flanche (jusqu'à 3 fois).
@@ -1246,7 +1244,12 @@ async function envoyer() {
     let parRelais = false;
     try {
       const canal = await canalDemande(LIEN_ENVOI.id, LIEN_ENVOI.cle);
-      const corps = enBase64Url(await chiffrerJson(LIEN_ENVOI.cle, { code, nom: d.nom.trim().slice(0, 80), envoyeLe: d.envoyeLe, ...(suspect ? { suspect } : {}), ...(MODE_TEST ? { test: true } : {}) }));
+      const contenu = { code, nom: d.nom.trim().slice(0, 80), envoyeLe: d.envoyeLe, ...(suspect ? { suspect } : {}), ...(MODE_TEST ? { test: true } : {}) };
+      // Lien public : fermé avec la clé publique de Raph (personne d'autre ne peut l'ouvrir).
+      // Lien personnel : fermé avec la clé secrète de ce lien, comme avant.
+      const corps = !LIEN && DEMANDE_PUBLIQUE.publique
+        ? await sceller(DEMANDE_PUBLIQUE.publique, contenu)
+        : enBase64Url(await chiffrerJson(LIEN_ENVOI.cle, contenu));
       parRelais = await deposerRelais(canal, corps);
     } catch (_) { parRelais = false; }
     if (parRelais) noterEnvoi(d.courriel);

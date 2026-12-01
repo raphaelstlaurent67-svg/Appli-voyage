@@ -150,3 +150,16 @@ Fichiers : `carnet.html`, `js/carnet.js`, `css/carnet.css` (l'appli « Mon voyag
 - Les endroits sauvegardés pendant le repérage entrent dans sa file. À chaque envoi, on prend les suivants selon les réglages (`planifier` dans `js/carnet-commun.js`). Un endroit déjà envoyé ne bouge plus.
 - « À venir » (téléphone : Clients > le client ; Studio : Accueil > À venir) montre chaque envoi. Raph peut monter, descendre, remplacer ou retirer un endroit, ou envoyer tout de suite. Code partagé : `js/a-venir.js`, `css/a-venir.css`.
 - Onglet Clients du téléphone : « Formulaire de demande », pour copier ou envoyer un lien personnel (même lien que Studio > Fiche client).
+
+## Sécurité
+- **Bouclier (CSP)** : chaque page `.html` a une balise `Content-Security-Policy` juste après `<meta charset>`.
+  Seuls les fichiers `.js` de l'appli peuvent s'exécuter, et l'appli ne peut parler qu'à GitHub, ntfy,
+  FormSubmit et OpenStreetMap. Un petit `<script>` écrit directement dans une page doit avoir son
+  empreinte (`sha256-…`) dans la balise : si on le modifie, recalculer l'empreinte, sinon il est bloqué.
+  Un nouveau service internet doit être ajouté à `connect-src`.
+- **Demandes reçues d'inconnus** : `decoder()` (js/code-demande.js) remet chaque champ dans sa forme
+  (nombre ou texte) et tout ce qui est affiché passe par `esc()`.
+- **Formulaire public** : fermé avec la clé publique `DEMANDE_PUBLIQUE.publique` (js/marque.js).
+  La clé privée qui ouvre est seulement dans le dossier privé `appli-voyage-donnees/cles/demandes.json` ;
+  l'appli et le Studio la lisent avec la clé GitHub. Ne jamais la mettre dans ce dépôt public.
+- **Alerte ntfy** : le nom du sujet est public (dans le code) : n'y mettre aucune donnée personnelle.

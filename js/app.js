@@ -1758,7 +1758,7 @@ async function pageDemande(lienId) {
   const envies = ENVIES.filter(([k]) => d.envies?.[k]);
   const incontournables = [d.incontournable?.trim(), ...(d.pays || []).filter((p) => p.incontournable?.trim()).map((p) => `${p.nom} : ${p.incontournable.trim()}`)].filter(Boolean);
   const tel = (d.telephone || '').replace(/[^\d+]/g, '');
-  const info = (ico, etiquette, valeur) => `<li>${icone(ico, { taille: 19 })}<div><span class="etiquette">${etiquette}</span><b>${esc(valeur)}</b></div></li>`;
+  const info = (ico, etiquette, valeur) => `<li>${icone(ico, { taille: 19 })}<div><span class="etiquette">${esc(etiquette)}</span><b>${esc(valeur)}</b></div></li>`;
   // Réponse rapide déjà écrite : proposer un appel de 15 minutes.
   const signe = (await db.lireReglage('nomFiche', '')) || undefined;
   const relancer = !client && aRelancer(lien);

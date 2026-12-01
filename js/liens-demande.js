@@ -5,11 +5,21 @@
 
 import * as db from './db.js';
 import * as sync from './sync.js';
-import { idCourt, nouvelleCle, canalDemande, dechiffrerJson, deBase64Url, lireRelais } from './carnet-commun.js';
+import { idCourt, nouvelleCle, canalDemande, dechiffrerJson, deBase64Url, lireRelais, estScelle, desceller } from './carnet-commun.js';
 import { DEMANDE_PUBLIQUE } from './marque.js';
 import { decoder } from './code-demande.js';
 
 const MAX_SUSPECTES_PAR_JOUR = 25;
+
+// La clé privée qui ouvre les demandes du site : lue dans le dossier privé (avec la clé GitHub),
+// gardée en mémoire le temps que l'appli est ouverte, jamais écrite ailleurs.
+let clePrivee = null;
+async function clePriveeDemandes() {
+  if (!clePrivee) clePrivee = sync.lirePrive('cles/demandes.json').then((c) => c?.d ? c : null).catch(() => null);
+  const c = await clePrivee;
+  if (!c) clePrivee = null; // on réessaiera au prochain relevé
+  return c;
+}
 
 // Prépare un lien unique, tout de suite (sans attendre : le téléphone permet de copier seulement
 // juste après le toucher). Puis garderLien() le range, pour le retrouver dans le Studio.
@@ -108,7 +118,14 @@ async function releverPubliques() {
       if (!m.id || m.message.length > 200000) continue;
       const id = `p-${String(m.id).replace(/[^\w-]/g, '').slice(0, 24)}`;
       if (parId.has(id)) continue;
-      let msg; try { msg = await dechiffrerJson(DEMANDE_PUBLIQUE.cle, deBase64Url(m.message)); } catch (_) { continue; }
+      let msg;
+      try {
+        if (estScelle(m.message)) {
+          const cp = await clePriveeDemandes();
+          if (!cp) continue; // sans la clé, on la lira plus tard (le relais la garde 12 h)
+          msg = await desceller(cp, m.message);
+        } else msg = await dechiffrerJson(DEMANDE_PUBLIQUE.cle, deBase64Url(m.message));
+      } catch (_) { continue; }
       if (!msg?.code || typeof msg.code !== 'string' || codes.has(msg.code)) continue;
       let dem; try { dem = await decoder(msg.code); } catch (_) { continue; }
       const courriel = String(dem?.courriel || '').trim().toLowerCase();
