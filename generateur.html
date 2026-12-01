@@ -2,6 +2,8 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <!-- Bouclier : seul le code de l'appli peut s'exécuter ici, et il ne peut parler qu'aux services prévus. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Ny8xVR/qTqB7ZCe/JLgxtPLJWpaz6UsU6nugSv/sixg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.github.com https://*.githubusercontent.com https://ntfy.sh https://formsubmit.co https://overpass-api.de https://overpass.kumi.systems https://nominatim.openstreetmap.org; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'">
   <title>Studio</title>
   <meta http-equiv="refresh" content="0; url=studio/">
   <script>location.replace('studio/' + location.hash);</script>

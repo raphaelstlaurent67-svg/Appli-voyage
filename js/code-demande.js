@@ -42,7 +42,30 @@ export async function decoder(code) {
   const brut = t[0] === 'z' ? await transformer(octets, new DecompressionStream('deflate-raw')) : octets;
   const d = JSON.parse(new TextDecoder().decode(brut));
   if (!d || d.f !== 'demande') throw new Error('Ce lien ne contient pas de demande.');
-  return d;
+  return nettoyer(d);
+}
+
+// Une demande vient d'un inconnu : chaque champ reprend sa forme attendue
+// (un nombre reste un nombre, un texte reste un texte) avant d'être affiché.
+const NOMBRES = ['v', 'duree', 'adultes', 'enfants', 'voyageurs'];
+const nombre = (x) => (Number.isFinite(Number(x)) ? Math.max(0, Math.min(9999, Math.round(Number(x)))) : 0);
+const texte = (x) => (x == null ? '' : typeof x === 'object' ? '' : String(x).slice(0, 4000));
+const objet = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+const liste = (x) => (Array.isArray(x) ? x.slice(0, 50) : []);
+function nettoyer(d) {
+  const o = {};
+  for (const [k, val] of Object.entries(d)) {
+    if (NOMBRES.includes(k)) o[k] = val == null || val === '' ? val : nombre(val);
+    else if (k === 'pays') o.pays = liste(val).map((p) => Object.fromEntries(Object.entries(objet(p)).map(([a, b]) => [a, texte(b)])));
+    else if (k === 'regions') o.regions = liste(val).map(texte);
+    else if (k === 'envies') o.envies = Object.fromEntries(Object.entries(objet(val)).map(([a, b]) => [a, nombre(b)]).filter(([, b]) => b > 0));
+    else if (k === 'idees') o.idees = Object.fromEntries(Object.entries(objet(val)).map(([a, b]) => [a, liste(b).map(texte)]));
+    else if (val && typeof val === 'object') o[k] = Array.isArray(val) ? liste(val).map(texte) : Object.fromEntries(Object.entries(val).map(([a, b]) => [a, texte(b)]));
+    else if (typeof val === 'boolean') o[k] = val;
+    else o[k] = texte(val);
+  }
+  o.f = 'demande';
+  return o;
 }
 
 // Retrouve le code dans un lien complet ou dans un message collé.

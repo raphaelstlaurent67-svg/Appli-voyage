@@ -115,6 +115,15 @@ function base64VersOctets(b64) {
 const texteVersBase64 = (t) => octetsVersBase64(new TextEncoder().encode(t));
 const base64VersTexte = (b) => new TextDecoder().decode(base64VersOctets(b));
 
+// Lit un petit fichier JSON du dossier privé, tel quel (ex. la clé qui ouvre les demandes du site).
+export async function lirePrive(chemin) {
+  const c = await lireConfig();
+  if (!c) return null;
+  const r = await api(`/repos/${c.depot}/contents/${chemin}`, { cfg: c });
+  if (!r.ok || !r.donnees?.content) return null;
+  try { return JSON.parse(base64VersTexte(r.donnees.content)); } catch (_) { return null; }
+}
+
 // ---------- File d'envoi ----------
 // On note seulement le chemin du fichier à envoyer : au moment d'envoyer, on lit
 // la version la plus récente (ou on efface le fichier si la chose n'existe plus).

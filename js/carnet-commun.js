@@ -63,6 +63,28 @@ export async function dechiffrer(cle, tout) {
 export const chiffrerJson = async (cle, objet) => chiffrer(cle, new TextEncoder().encode(JSON.stringify(objet)));
 export const dechiffrerJson = async (cle, octets) => JSON.parse(new TextDecoder().decode(await dechiffrer(cle, octets)));
 
+// ---------- Demandes du site (lien public) ----------
+// Le formulaire public ferme chaque demande avec la clé PUBLIQUE de Raph (comme une boîte aux lettres :
+// tout le monde peut y glisser une lettre, seul Raph a la clé pour l'ouvrir). La clé privée qui ouvre
+// est seulement dans le dossier privé de Raph sur GitHub, jamais dans le code public.
+const ECDH = { name: 'ECDH', namedCurve: 'P-256' };
+const versAes = (privee, publique, usage) => subtil().deriveKey({ name: 'ECDH', public: publique }, privee, { name: 'AES-GCM', length: 256 }, false, [usage]);
+export async function sceller(clePublique, objet) {
+  const pub = await subtil().importKey('jwk', clePublique, ECDH, false, []);
+  const eph = await subtil().generateKey(ECDH, true, ['deriveKey']);
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const c = await subtil().encrypt({ name: 'AES-GCM', iv }, await versAes(eph.privateKey, pub, 'encrypt'), new TextEncoder().encode(JSON.stringify(objet)));
+  return `S1.${enBase64Url(await subtil().exportKey('raw', eph.publicKey))}.${enBase64Url(iv)}.${enBase64Url(c)}`;
+}
+export const estScelle = (t) => typeof t === 'string' && t.startsWith('S1.');
+export async function desceller(clePrivee, texte) {
+  const [, e, iv, c] = String(texte).split('.');
+  const priv = await subtil().importKey('jwk', clePrivee, ECDH, false, ['deriveKey']);
+  const eph = await subtil().importKey('raw', deBase64Url(e), ECDH, false, []);
+  const o = await subtil().decrypt({ name: 'AES-GCM', iv: deBase64Url(iv) }, await versAes(priv, eph, 'decrypt'), deBase64Url(c));
+  return JSON.parse(new TextDecoder().decode(o));
+}
+
 // Le « canal » où le client dépose ses choix. On ne peut pas le deviner sans la clé.
 export async function canalChoix(id, cle) {
   const h = new Uint8Array(await subtil().digest('SHA-256', new TextEncoder().encode(`choix|${id}|${cle}`)));
