@@ -41,8 +41,21 @@ async function transaction(magasin, mode, action) {
   });
 }
 
-export const tous = (magasin) => transaction(magasin, 'readonly', (s) => s.getAll());
-export const lire = (magasin, id) => transaction(magasin, 'readonly', (s) => s.get(id));
+// Ce qui est supprimé (clients, voyages, éclaireurs, paiements) laisse une petite trace « effacée » :
+// sinon l'autre appareil (cell ou Studio) le ramènerait à la prochaine synchro. La trace est cachée partout.
+const AVEC_TRACE = ['carnets', 'voyages', 'contributeurs', 'paiements'];
+export const tousBruts = (magasin) => transaction(magasin, 'readonly', (s) => s.getAll());
+export const lireBrut = (magasin, id) => transaction(magasin, 'readonly', (s) => s.get(id));
+export const tous = async (magasin) => {
+  const l = await tousBruts(magasin);
+  return AVEC_TRACE.includes(magasin) ? l.filter((x) => !x.efface) : l;
+};
+export const lire = async (magasin, id) => {
+  const x = await lireBrut(magasin, id);
+  return x && x.efface && AVEC_TRACE.includes(magasin) ? undefined : x;
+};
+// Supprime pour de bon, partout : la trace part aussi vers l'autre appareil.
+export const effacerAvecTrace = (magasin, id) => ecrire(magasin, { id, efface: true, modifieLe: new Date().toISOString() });
 export const ecrire = (magasin, objet) => transaction(magasin, 'readwrite', (s) => s.put(objet));
 export const effacer = (magasin, id) => transaction(magasin, 'readwrite', (s) => s.delete(id));
 export const vider = (magasin) => transaction(magasin, 'readwrite', (s) => s.clear());
@@ -116,12 +129,14 @@ export async function importerTout(donnees) {
     if (!actuelle || (v.modifieLe || '') > (actuelle.modifieLe || '')) await ecrire('villes', v);
   }
   for (const v of donnees.voyages || []) {
-    const actuel = await lire('voyages', v.id);
+    const actuel = await lireBrut('voyages', v.id);
+    if (actuel?.efface) continue;
     if (!actuel || (v.modifieLe || '') > (actuel.modifieLe || '')) await ecrire('voyages', v);
   }
   for (const magasin of ['contributeurs', 'paiements', 'carnets']) {
     for (const x of donnees[magasin] || []) {
-      const actuel = await lire(magasin, x.id);
+      const actuel = await lireBrut(magasin, x.id);
+      if (actuel?.efface) continue;
       if (!actuel || (x.modifieLe || '') > (actuel.modifieLe || '')) await ecrire(magasin, x);
     }
   }

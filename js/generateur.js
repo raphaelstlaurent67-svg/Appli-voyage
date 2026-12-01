@@ -141,20 +141,76 @@ async function charger() {
   etat.regles = { ...REGLES_DEFAUT, ...(await db.lireReglage('reglesContrib', {})) };
   // Ancien réglage par défaut (10 %) jugé beaucoup trop haut : on passe à 1 %.
   etat.regles.cibles = { ...REGLES_DEFAUT.cibles, ...(etat.regles.cibles || {}) };
-  await integrerDemandes();
+  await nettoyerOrphelins();
   await integrerChoixClients();
+  await clientsPourVoyages();
 }
 
-// ---------- Demandes reçues par un lien personnel : le voyage se crée tout seul ----------
-async function integrerDemandes() {
-  for (const l of etat.liens) {
-    if (!l.code || etat.voyages.some((v) => v.lienId === l.id)) continue;
-    let d;
-    try { d = await decoder(l.code); } catch (_) { continue; }
-    const v = voyageDeDemande(d) || await creerDepuisDemande(d);
-    v.lienId = l.id;
-    await sauver('voyages', v);
+// ---------- Un client = la même fiche sur le cell et dans le Studio ----------
+// Le client (son « carnet ») existe des deux côtés. Son voyage du Studio y est relié (carnetId).
+// Supprimé d'un côté = supprimé de l'autre, avec ses voyages : rien ne revient tout seul.
+const nomDuClient = (c) => String(c?.client?.nom || c?.client?.prenom || '').trim() || 'Client sans nom';
+const voyagesDuClient = (c) => etat.voyages.filter((v) => v.carnetId === c.id).sort((a, b) => (b.creeLe || '').localeCompare(a.creeLe || ''));
+const clientDuVoyage = (v) => (v?.carnetId ? etat.carnets.find((c) => c.id === v.carnetId) : null);
+
+// Le client a été supprimé (sur le cell ou ici) : ses voyages partent aussi.
+async function nettoyerOrphelins() {
+  let change = false;
+  for (const v of [...etat.voyages]) {
+    if (!v.carnetId) continue;
+    const c = await db.lireBrut('carnets', v.carnetId);
+    if (c && !c.efface) continue;
+    await db.effacerAvecTrace('voyages', v.id);
+    etat.voyages = etat.voyages.filter((x) => x.id !== v.id);
+    change = true;
   }
+  if (change) sync.marquer(sync.cheminStudio('voyages'));
+}
+
+// Crée la fiche client (sur le cell aussi) d'un voyage qui a un client mais pas encore de fiche.
+async function creerClientPour(v, { ville = '', pays = '' } = {}) {
+  const nom = String(v.client || v.demande?.nom || '').trim();
+  const c = carnets.nouveauCarnet({ prenom: nom.split(/\s+/)[0] || '', ville: ville || v.etapes?.[0]?.ville || '', pays: pays || v.etapes?.[0]?.pays || v.demande?.pays?.[0]?.nom || '' });
+  if (nom) c.client.nom = nom;
+  if (v.demande?.courriel) c.client.courriel = v.demande.courriel;
+  if (v.demande?.telephone) c.client.tel = v.demande.telephone;
+  if (v.lienId) c.lienId = v.lienId;
+  await db.ecrire('carnets', c);
+  etat.carnets.push(c);
+  sync.marquer(sync.cheminCarnet(c.id));
+  v.carnetId = c.id;
+  return c;
+}
+async function clientsPourVoyages() {
+  let change = false;
+  for (const v of etat.voyages) {
+    if (v.modele || v.carnetId || !(String(v.client || '').trim() || v.demande)) continue;
+    await creerClientPour(v);
+    v.modifieLe = new Date().toISOString();
+    await db.ecrire('voyages', v);
+    change = true;
+  }
+  if (change) sync.marquer(sync.cheminStudio('voyages'));
+}
+
+// Supprime le client partout (cell + Studio) : sa fiche, ses voyages, sa demande, sa page en ligne.
+async function supprimerClient(c) {
+  await db.effacerAvecTrace('carnets', c.id);
+  etat.carnets = etat.carnets.filter((x) => x.id !== c.id);
+  sync.marquer(sync.cheminCarnet(c.id));
+  for (const v of etat.voyages.filter((x) => x.carnetId === c.id)) await effacerEt('voyages', v.id);
+  for (const l of etat.liens.filter((x) => x.carnetId === c.id || x.id === c.lienId)) await liensDemande.oublierLien(l.id);
+  etat.liens = (await db.tous('liens')).filter((l) => !l.efface);
+  carnets.retirerPage(c.id);
+}
+
+// Archiver : le deal est fini, tout est gardé. Ressortir : il revient dans « En cours ».
+async function archiverClient(c, archiver) {
+  c.actif = !archiver;
+  c.modifieLe = new Date().toISOString();
+  await db.ecrire('carnets', c);
+  etat.carnets = etat.carnets.filter((x) => x.id !== c.id).concat(c);
+  sync.marquer(sync.cheminCarnet(c.id));
 }
 const nomCle = (nom) => String(nom || '').trim().split(/\s+/)[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -162,7 +218,7 @@ const nomCle = (nom) => String(nom || '').trim().split(/\s+/)[0].toLowerCase().n
 // Chaque endroit choisi par le client (son hôtel, son resto, son activité du soir) est mis
 // dans son voyage du Studio, à 100 %, et verrouillé. Raph le place ensuite dans le bon jour
 // et ajoute ce qu'il veut autour. Si le client change d'avis, l'ancien choix est retiré.
-const voyageDuCarnet = (c) => etat.voyages.find((v) => v.carnetId === c.id);
+const voyageDuCarnet = (c) => voyagesDuClient(c)[0];
 async function integrerChoixClients() {
   for (const c of etat.carnets) {
     // Les choix faits pendant l'essai de Montréal ne vont pas dans son vrai voyage.
@@ -170,18 +226,31 @@ async function integrerChoixClients() {
     let v = voyageDuCarnet(c);
     let change = false;
     // Le client a déjà rempli le formulaire : son voyage sur mesure s'attache à ce voyage-là.
+    if (!v && c.lienId) {
+      v = etat.voyages.find((x) => !x.carnetId && !x.modele && x.lienId === c.lienId);
+      if (v) { v.carnetId = c.id; change = true; }
+    }
     if (!v && c.client?.prenom) {
       v = etat.voyages.find((x) => !x.carnetId && !x.modele && x.demande && nomCle(x.client) === nomCle(c.client.prenom));
       if (v) { v.carnetId = c.id; change = true; }
     }
-    if (!v && !c.client?.prenom && !voulus.size) continue;
+    // Un client archivé sans voyage reste tel quel. Un client en cours a toujours son voyage ici.
+    if (!v && !c.actif) continue;
     // Pays pas écrit dans le voyage sur mesure : on prend celui de ses endroits.
     const paysEndroits = c.items.map((i) => endroit(i.endroitId)?.pays).filter(Boolean);
     const paysC = c.pays || paysEndroits.sort((a, b) => paysEndroits.filter((x) => x === b).length - paysEndroits.filter((x) => x === a).length)[0] || '';
     if (v && paysC) for (const e of v.etapes || []) if (!e.pays && e.ville === c.ville) { e.pays = paysC; change = true; synchroniserJours(v); }
+    if (!v && c.lienId) {
+      // Client créé à partir de sa demande (sur le cell) : son voyage part de la demande.
+      const l = etat.liens.find((x) => x.id === c.lienId);
+      let d = null;
+      try { d = l?.code ? await decoder(l.code) : null; } catch (_) { d = null; }
+      if (d) { v = await creerDepuisDemande(d); v.carnetId = c.id; v.lienId = c.lienId; change = true; }
+    }
     if (!v) {
       v = nouveauVoyage();
-      Object.assign(v, { titre: `${c.ville || 'Voyage'} sur mesure`, client: c.client?.prenom || '', carnetId: c.id });
+      const nom = nomDuClient(c);
+      Object.assign(v, { titre: `Voyage de ${nom}${c.ville ? `, ${c.ville}` : c.pays ? `, ${c.pays}` : ''}`, client: c.client?.nom || c.client?.prenom || '', carnetId: c.id });
       v.etapes = [{ id: db.nouvelId(), pays: paysC, ville: c.ville || '', jours: Math.max(2, new Set(c.items.map((i) => i.livraison)).size) }];
       synchroniserJours(v);
       change = true;
@@ -240,9 +309,12 @@ async function sauver(magasin, objet) {
 function marquerEnvoi(magasin, objet) {
   if (magasin === 'endroits') sync.marquer(sync.cheminEndroit(objet));
   else if (['voyages', 'contributeurs', 'paiements'].includes(magasin)) sync.marquer(sync.cheminStudio(magasin));
+  else if (magasin === 'carnets') sync.marquer(sync.cheminCarnet(objet.id));
 }
+// Supprimer pour de bon : une petite trace « effacée » empêche la chose de revenir à la prochaine synchro.
 async function effacerEt(magasin, id) {
-  await db.effacer(magasin, id);
+  if (['voyages', 'contributeurs', 'paiements', 'carnets'].includes(magasin)) await db.effacerAvecTrace(magasin, id);
+  else await db.effacer(magasin, id);
   etat[magasin] = etat[magasin].filter((x) => x.id !== id);
   marquerEnvoi(magasin, { id });
 }
@@ -341,13 +413,21 @@ const MENU = [
   ['#/ventes', 'banknote', 'Ventes', 'Ce que tes itinéraires ont rapporté.'],
   ['#/donnees', 'folder-open', 'Mes données', 'Importer un fichier d\'éclaireur, garder une copie.'],
 ];
+// « Retour à l'appli » seulement quand le Studio a été ouvert depuis l'appli du cell.
+// Ouvert directement sur l'ordi, le Studio est une appli complète : pas de bouton pour en sortir.
+const depuisAppli = (() => {
+  try {
+    if (new URLSearchParams(location.search).get('depuis') === 'appli') sessionStorage.setItem('studioDepuisAppli', '1');
+    return sessionStorage.getItem('studioDepuisAppli') === '1';
+  } catch (_) { return new URLSearchParams(location.search).get('depuis') === 'appli'; }
+})();
 function rendreSide() {
   const route = location.hash || '#/';
   const n = aValider().length;
-  const actif = (href) => (href === '#/' ? route === '#/' || route === '#' || route.startsWith('#/voyage') || route.startsWith('#/demande') : route.startsWith(href) || (href === '#/contributeurs' && route.startsWith('#/a-valider')));
+  const actif = (href) => (href === '#/' ? route === '#/' || route === '#' || route.startsWith('#/voyage') || route.startsWith('#/demande') : route.startsWith(href) || (href === '#/contributeurs' && route.startsWith('#/a-valider')) || (href === '#/clients' && route.startsWith('#/fiche')));
   const lienNav = (href, ico, texte, extra = '') => `<a class="navBtn ${actif(href) ? 'on' : ''}" href="${href}">${icone(ico, { taille: 17 })}<span>${texte}</span>${extra}</a>`;
   side.innerHTML = `
-    <a class="btn ghost sm retour-appli" href="../index.html#/reglages">${icone('chevron-left', { taille: 15 })} Appli</a>
+    ${depuisAppli ? `<a class="btn ghost sm retour-appli" href="../index.html#/reglages">${icone('chevron-left', { taille: 15 })} Appli</a>` : ''}
     <a class="brand" href="#/">
       <span class="mk">${icone('compass', { taille: 17, epaisseur: 2.2 })}</span>
       <span><b>Studio</b><small>Voyages sur mesure</small></span>
@@ -367,11 +447,12 @@ function creerVoyage() {
   ouvrirModale('Nouveau voyage', `
     <div class="form-grille">
       <label class="champ large"><span>Nom du voyage</span><input name="titre" required placeholder="Ex. : Montréal en 3 jours"></label>
-      <label class="champ large"><span>Pour qui ? <small>optionnel</small></span><input name="client" placeholder="Ex. : Julie et Marc"></label>
+      <label class="champ large"><span>Pour qui ? <small>le client est créé aussi sur le cell</small></span><input name="client" placeholder="Ex. : Julie Tremblay"></label>
     </div>`, async (val) => {
     const v = nouveauVoyage();
     v.titre = val.titre.trim() || 'Nouveau voyage';
     v.client = val.client.trim();
+    if (v.client) await creerClientPour(v);
     await sauver('voyages', v);
     location.hash = `#/voyage/${v.id}`;
     return true;
@@ -416,7 +497,8 @@ async function router() {
   if (page === 'demande') return pageDemande(id);
   if (page === 'demandes') return pageDemandes();
   if (page === 'carnet') return pageCarnetStudio(id);
-  if (page === 'clients') return pageClientsStudio();
+  if (page === 'clients') return pageClientsStudio(id === 'archives');
+  if (page === 'fiche') return pageFicheClient(id);
   if (page === 'ventes') return pageVentes(id || '30j');
   if (page === 'donnees') return pageDonnees();
   return pageAccueil();
@@ -669,7 +751,7 @@ function tuileVoyage(v) {
 function pageAccueil() {
   const tries = [...etat.voyages].sort((a, b) => (b.modifieLe || '').localeCompare(a.modifieLe || ''));
   const modeles = tries.filter((v) => v.modele);
-  const clients = tries.filter((v) => !v.modele);
+  const clients = tries.filter((v) => !v.modele && clientDuVoyage(v)?.actif !== false);
   const utilisables = endroitsUtilisables();
   const pays = uniques(utilisables.map((e) => e.pays));
   const villes = uniques(utilisables.map((e) => `${e.pays}|${e.ville}`));
@@ -682,7 +764,6 @@ function pageAccueil() {
       <div class="kpi"><span>${icone('route', { taille: 15 })} Voyages</span><b>${clients.length}</b><small>${pluriel(modeles.length, 'modèle réutilisable', 'modèles réutilisables')}</small></div>
       <a class="kpi" href="#/ventes"><span>${icone('banknote', { taille: 15 })} Ventes</span><b>${formatCAD(ventes)}</b><small>${pluriel(vendus.length, 'itinéraire vendu', 'itinéraires vendus')}</small></a>
     </div>
-    ${panneauCarnets()}
     ${etat.endroits.length ? '' : `
       <div class="encart">
         <span class="rond-ico">${icone('upload', { taille: 18 })}</span>
@@ -700,89 +781,170 @@ function pageAccueil() {
   afficherPhotos(app);
 }
 
-// Les voyages sur mesure en direct (créés sur le cellulaire, onglet Clients) et les choix des clients.
-function panneauCarnets() {
-  if (!etat.carnets.length) return '';
-  const maintenant = Date.now();
-  const nomItem = (c, itemId) => { const it = c.items.find((i) => i.id === itemId); return it ? endroit(it.endroitId)?.nom || '' : ''; };
-  const tries = [...etat.carnets].sort((a, b) => (b.modifieLe || '').localeCompare(a.modifieLe || ''));
-  return `
-    <section class="panel carnets-direct">
-      <div class="panel-tete"><h3>${icone('moon', { taille: 15 })} Voyages sur mesure en direct</h3></div>
-      ${tries.map((c) => {
-        const livres = c.items.filter((i) => estEnvoye(i, maintenant)).length;
-        const attente = c.items.length - livres;
-        const ch = c.choix || {};
-        const retenus = choixRetenus(c);
-        const v = voyageDuCarnet(c);
-        return `
-          <div class="carnet-studio">
-            <div class="carnet-studio-tete">
-              <b>${esc(c.client?.prenom || 'Client')}${c.ville ? `, ${esc(c.ville)}` : ''}</b>
-              <span class="aide">${pluriel(livres, 'endroit proposé', 'endroits proposés')}${attente ? `, ${attente} à venir` : ''}${ch.vuLe ? `, vu le ${esc(new Date(ch.vuLe).toLocaleString('fr-CA', { dateStyle: 'medium', timeStyle: 'short' }))}` : ''}</span>
-              <span class="rangee-btn">
-                <a class="btn sm" href="#/carnet/${esc(c.id)}">${icone('clock', { taille: 14 })} À venir</a>
-                ${v ? `<a class="btn sm" href="#/voyage/${esc(v.id)}">${icone('route', { taille: 14 })} Son voyage</a>` : ''}
-                <a class="btn ghost sm" href="${esc(carnets.lienApercu(lienClient(new URL('../', location.href).href, c.id, c.cle)))}" target="_blank">${icone('eye', { taille: 14 })} Sa page</a>
-              </span>
-            </div>
-            ${retenus.length ? `<ul class="choix-studio">${retenus.map((r) => `<li>${icone(GROUPES_CHOIX[r.groupe].ico, { taille: 14 })}<span>${GROUPES_CHOIX[r.groupe].court}</span><b>${r.itemId === 'aucun' ? '<i>aucun ne lui plaisait</i>' : esc(nomItem(c, r.itemId))}</b></li>`).join('')}</ul>` : '<p class="aide">Pas encore de choix.</p>'}
-            ${ch.mot ? `<p class="mot">« ${esc(ch.mot)} »</p>` : ''}
-          </div>`;
-      }).join('')}
-    </section>`;
+// ---------- Clients : la même liste que sur le cell ----------
+// En cours en haut, les demandes reçues à traiter au-dessus, les archivés à part.
+const lienPageClient = (c) => carnets.lienApercu(lienClient(new URL('../', location.href).href, c.id, c.cle));
+const destinationClient = (c) => {
+  const v = voyageDuCarnet(c);
+  return [c.ville, c.pays].filter(Boolean).join(', ') || (v ? itineraire(v) : '') || '';
+};
+const dateCourteSansAn = (t) => (t ? new Date(t).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }) : '');
+
+// Enregistre la fiche du client (le cell la reçoit). Sa page en ligne suit si elle existe déjà.
+async function sauverClient(c) {
+  c.modifieLe = new Date().toISOString();
+  await db.ecrire('carnets', c);
+  etat.carnets = etat.carnets.filter((x) => x.id !== c.id).concat(c);
+  sync.marquer(sync.cheminCarnet(c.id));
+  if (c.publication?.publieLe) carnets.publierBientot(c.id);
 }
 
-// ---------- Clients : un client = son lien, sa demande, son voyage, son voyage sur mesure en direct ----------
-function clientsRegroupes() {
-  const groupes = new Map();
-  const groupe = (nom) => {
-    const k = nomCle(nom) || '?';
-    if (!groupes.has(k)) groupes.set(k, { nom: '', liens: [], voyages: [], carnets: [], dernier: '' });
-    const g = groupes.get(k);
-    if (String(nom || '').trim().length > g.nom.length) g.nom = String(nom).trim();
-    return g;
-  };
-  const plusRecent = (g, t) => { if ((t || '') > g.dernier) g.dernier = t || ''; };
-  for (const l of etat.liens) { const g = groupe(l.nom || l.client || 'Sans nom'); g.liens.push(l); plusRecent(g, l.recuLe || l.creeLe); }
-  for (const v of etat.voyages) {
-    if (v.modele || !(v.client || v.demande || v.carnetId)) continue;
-    const g = groupe(v.client || v.demande?.nom);
-    g.voyages.push(v); plusRecent(g, v.modifieLe);
-  }
-  for (const c of etat.carnets) { const g = groupe(c.client?.prenom || 'Sans nom'); g.carnets.push(c); plusRecent(g, c.modifieLe); }
-  return [...groupes.values()].sort((a, b) => b.dernier.localeCompare(a.dernier));
+// Nouveau voyage pour un client (premier voyage, ou il revient pour un autre).
+async function nouveauVoyagePour(c) {
+  const v = nouveauVoyage();
+  const nom = nomDuClient(c);
+  Object.assign(v, { titre: `Voyage de ${nom}${c.ville ? `, ${c.ville}` : c.pays ? `, ${c.pays}` : ''}`, client: c.client?.nom || c.client?.prenom || '', carnetId: c.id });
+  if (c.ville || c.pays) { v.etapes = [{ id: db.nouvelId(), pays: c.pays || '', ville: c.ville || '', jours: 3 }]; synchroniserJours(v); }
+  await sauver('voyages', v);
+  return v;
 }
 
-async function pageClientsStudio() {
+function formulaireClient(c = null) {
+  const cl = c?.client || {};
+  ouvrirModale(c ? 'Modifier le client' : 'Nouveau client', `
+    <div class="form-grille">
+      <label class="champ large"><span>Nom du client</span><input name="nom" required value="${esc(cl.nom || cl.prenom || '')}" placeholder="Ex. : Julie Tremblay"></label>
+      <label class="champ"><span>Courriel</span><input name="courriel" type="email" value="${esc(cl.courriel || '')}"></label>
+      <label class="champ"><span>Téléphone</span><input name="tel" type="tel" value="${esc(cl.tel || '')}"></label>
+      <label class="champ"><span>Ville <small>optionnel</small></span><input name="ville" value="${esc(c?.ville || '')}" placeholder="Ex. : Lisbonne"></label>
+      <label class="champ"><span>Pays <small>optionnel</small></span><input name="pays" value="${esc(c?.pays || '')}" placeholder="Ex. : Portugal"></label>
+    </div>
+    ${c ? '' : '<p class="aide">Le client apparaît aussi sur ton cell, avec son voyage ici.</p>'}`, async (val) => {
+    const nom = val.nom.trim();
+    if (!nom) return false;
+    const fiche = c || carnets.nouveauCarnet();
+    fiche.client = { ...(fiche.client || {}), nom, prenom: nom.split(/\s+/)[0], courriel: val.courriel.trim(), tel: val.tel.trim() };
+    fiche.ville = val.ville.trim();
+    fiche.pays = val.pays.trim();
+    await sauverClient(fiche);
+    if (!c) { await nouveauVoyagePour(fiche); toast('Client créé (aussi sur le cell)'); location.hash = `#/fiche/${fiche.id}`; return true; }
+    toast('Client modifié');
+    router();
+    return true;
+  }, { ok: c ? 'Enregistrer' : 'Créer le client' });
+}
+
+function confirmerSuppressionClient(c, apres = '#/clients') {
+  const n = voyagesDuClient(c).length;
+  ouvrirModale(`Supprimer ${esc(nomDuClient(c))} ?`, `<p>Le client est supprimé pour de bon, ici et sur le cell${n ? `, avec ${pluriel(n, 'son voyage', 'ses voyages')}` : ''}. Sa page en ligne ne s'ouvrira plus.</p><p class="aide">Pour le garder sans qu'il te dérange, choisis plutôt « Archiver ».</p>`, async () => {
+    await supprimerClient(c);
+    toast('Client supprimé');
+    if (location.hash === apres) router(); else location.hash = apres;
+    return true;
+  }, { ok: 'Supprimer', danger: true });
+}
+
+// Une demande reçue devient un client : sa fiche (aussi sur le cell) et son voyage, déjà rempli.
+async function clientDepuisDemandeStudio(l) {
+  const d = await decoder(l.code);
+  const v = voyageDeDemande(d) || await creerDepuisDemande(d);
+  v.lienId = l.id;
+  const c = clientDuVoyage(v) || await creerClientPour(v);
+  if (!c.lienId) { c.lienId = l.id; await sauverClient(c); }
+  await sauver('voyages', v);
+  const frais = (await db.lire('liens', l.id)) || l;
+  frais.carnetId = c.id;
+  frais.modifieLe = new Date().toISOString();
+  await db.ecrire('liens', frais);
+  sync.marquer(sync.cheminLien(frais.id));
+  etat.liens = (await db.tous('liens')).filter((x) => !x.efface);
+  return c;
+}
+
+async function pageClientsStudio(voirArchives = false) {
   const courriel = await db.lireReglage('courrielFiche', '');
   const telFiche = await db.lireReglage('telFiche', '');
-  const clients = clientsRegroupes();
-  const date = (t) => (t ? new Date(t).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }) : '');
+  const tries = [...etat.carnets].sort((a, b) => (b.modifieLe || '').localeCompare(a.modifieLe || ''));
+  const enCours = tries.filter((c) => c.actif);
+  const archives = tries.filter((c) => !c.actif);
+  const montres = voirArchives ? archives : enCours;
+  const clientsIds = new Set(etat.carnets.map((c) => c.id));
+  // Demandes reçues pas encore devenues clients, et liens envoyés jamais remplis.
+  const demandes = etat.liens.filter((l) => l.code && !(l.carnetId && clientsIds.has(l.carnetId))).sort((a, b) => (b.recuLe || '').localeCompare(a.recuLe || ''));
+  const enAttente = etat.liens.filter((l) => !l.code && !l.carnetId).sort((a, b) => (b.creeLe || '').localeCompare(a.creeLe || ''));
+  const resumes = new Map();
+  for (const l of demandes) {
+    try { const d = await decoder(l.code); resumes.set(l.id, { nom: d.nom || l.nom || l.client || 'Sans nom', dest: d.pays?.length ? d.pays.map((p) => p.nom).join(', ') : d.regions?.join(', ') || 'Destination à décider', jours: joursDemande(d) }); } catch (_) { resumes.set(l.id, { nom: l.nom || l.client || 'Sans nom', dest: 'Demande illisible', jours: 0 }); }
+  }
   app.innerHTML = `
-    ${entete('Clients', pluriel(clients.length, 'client'))}
-    <section class="panel nouveau-client">
-      <div class="panel-tete"><h3>${icone('send', { taille: 15 })} Formulaire de demande</h3></div>
-      <div class="rangee-btn">
-        <input id="nom-client" type="text" placeholder="Nom du client" autocomplete="off">
-        <button class="btn" id="copier-lien-client">${icone('copy', { taille: 15 })} Copier le lien</button>
-        <button class="btn ghost" id="copier-lien-public">${icone('link', { taille: 15 })} Lien public</button>
-      </div>
-    </section>
-    ${clients.length ? `<section class="panel"><table class="tableau tableau-clients"><thead><tr><th>Client</th><th>Formulaire</th><th>Voyage</th><th>Sur mesure en direct</th></tr></thead><tbody>
-      ${clients.map((g) => {
-        const recu = g.liens.find((l) => l.code);
-        const attente = g.liens.filter((l) => !l.code);
-        const v = g.voyages.find((x) => x.demande) || g.voyages[0];
-        const c = g.carnets[0];
-        return `<tr>
-          <td><b>${esc(g.nom)}</b></td>
-          <td>${recu ? `<span class="etiq ok">${icone('check', { taille: 12 })} Demande reçue ${esc(date(recu.recuLe))}</span>` : attente.length ? `<span class="etiq">Lien envoyé ${esc(date(attente[0].creeLe))}</span>` : v?.demande ? `<span class="etiq ok">Demande reçue</span>` : '<span class="aide">—</span>'}</td>
-          <td>${v ? `<a class="btn ghost sm" href="#/voyage/${esc(v.id)}">${icone('route', { taille: 14 })} ${esc(v.titre)}</a>` : '<span class="aide">—</span>'}</td>
-          <td>${c ? `<a class="btn ghost sm" href="#/carnet/${esc(c.id)}">${icone('clock', { taille: 14 })} À venir</a> <a class="btn ghost sm" href="${esc(carnets.lienApercu(lienClient(new URL('../', location.href).href, c.id, c.cle)))}" target="_blank">${icone('eye', { taille: 14 })} Sa page</a>` : '<span class="aide">Crée-le sur le cellulaire (Clients)</span>'}</td>
+    ${entete(voirArchives ? 'Clients archivés' : 'Clients', voirArchives ? `${pluriel(archives.length, 'client archivé', 'clients archivés')} : leurs données sont gardées. « Ressortir » pour un nouveau voyage.` : `${pluriel(enCours.length, 'client en cours', 'clients en cours')}${archives.length ? `, ${pluriel(archives.length, 'archivé', 'archivés')}` : ''}. La même liste que sur ton cell.`,
+      voirArchives ? `<a class="btn ghost" href="#/clients">${icone('chevron-left', { taille: 15 })} Clients en cours</a>` : `<button class="btn" id="nouveau-client">${icone('user-plus', { taille: 15 })} Nouveau client</button>`)}
+    ${!voirArchives && demandes.length ? `
+      <section class="panel">
+        <div class="panel-tete"><h3>${icone('inbox', { taille: 15 })} Demandes reçues <span class="n-pastille">${demandes.length}</span></h3><span class="aide">Un formulaire rempli. Crée le client, ou supprime si c'était un test.</span></div>
+        <table class="tableau"><thead><tr><th>Nom</th><th>Destination</th><th>Reçue le</th><th></th></tr></thead><tbody>
+          ${demandes.map((l) => { const r = resumes.get(l.id); return `<tr>
+            <td><b>${esc(r.nom)}</b>${l.essai ? ' <span class="etiq">Test</span>' : ''}</td>
+            <td>${esc(r.dest)}${r.jours ? `, ${pluriel(r.jours, 'jour')}` : ''}</td>
+            <td>${esc(dateCourteSansAn(l.recuLe))}</td>
+            <td class="actions-ligne"><button class="btn sm" data-creer-client="${esc(l.id)}">${icone('user-plus', { taille: 14 })} Créer le client</button>
+              <a class="btn ghost sm" href="#/demande/${esc(l.code)}">${icone('eye', { taille: 14 })} Voir</a>
+              <button class="ico-btn" data-oublier="${esc(l.id)}" title="Supprimer cette demande" aria-label="Supprimer cette demande">${icone('trash-2', { taille: 15 })}</button></td>
+          </tr>`; }).join('')}
+        </tbody></table>
+      </section>` : ''}
+    ${montres.length ? `<section class="panel"><table class="tableau tableau-clients"><thead><tr><th>Client</th><th>Destination</th><th>Voyage</th><th></th></tr></thead><tbody>
+      ${montres.map((c) => {
+        const vs = voyagesDuClient(c);
+        const v = vs[0];
+        return `<tr class="cliquable" data-fiche="${esc(c.id)}">
+          <td><b>${esc(nomDuClient(c))}</b>${v?.vendu ? ' <span class="etiq ok">Vendu</span>' : ''}${c.client?.courriel ? `<br><small class="doux">${esc(c.client.courriel)}</small>` : ''}</td>
+          <td>${esc(destinationClient(c)) || '<span class="aide">—</span>'}</td>
+          <td>${v ? `<a class="btn ghost sm" href="#/voyage/${esc(v.id)}">${icone('route', { taille: 14 })} Ouvrir</a>${vs.length > 1 ? ` <span class="aide">+${vs.length - 1}</span>` : ''}` : '<span class="aide">—</span>'}</td>
+          <td class="actions-ligne">
+            ${voirArchives ? `<button class="btn ghost sm" data-ressortir="${esc(c.id)}">${icone('refresh-cw', { taille: 14 })} Ressortir</button>` : `<button class="ico-btn" data-archiver="${esc(c.id)}" title="Archiver (deal fini, tout est gardé)" aria-label="Archiver">${icone('archive', { taille: 15 })}</button>`}
+            <button class="ico-btn" data-supprimer="${esc(c.id)}" title="Supprimer partout" aria-label="Supprimer">${icone('trash-2', { taille: 15 })}</button>
+          </td>
         </tr>`;
       }).join('')}
-      </tbody></table></section>` : '<p class="vide-ligne">Aucun client pour l\'instant.</p>'}`;
+      </tbody></table></section>` : `<p class="vide-ligne">${voirArchives ? 'Aucun client archivé.' : 'Aucun client en cours.'}</p>`}
+    ${!voirArchives && archives.length ? `<p class="lien-archives"><a class="btn ghost" href="#/clients/archives">${icone('archive', { taille: 15 })} Voir les archivés (${archives.length})</a></p>` : ''}
+    ${voirArchives ? '' : `
+    <section class="panel nouveau-client">
+      <div class="panel-tete"><h3>${icone('send', { taille: 15 })} Envoyer le formulaire de demande</h3></div>
+      <div class="rangee-btn">
+        <input id="nom-client" type="text" placeholder="Nom du client" autocomplete="off">
+        <button class="btn" id="copier-lien-client">${icone('copy', { taille: 15 })} Copier son lien</button>
+        <button class="btn ghost" id="copier-lien-public">${icone('link', { taille: 15 })} Lien public</button>
+      </div>
+      ${enAttente.length ? `<details class="liens-attente"><summary>${pluriel(enAttente.length, 'lien envoyé', 'liens envoyés')}, pas encore rempli${enAttente.length > 1 ? 's' : ''}</summary>
+        <ul class="liste-simple">${enAttente.map((l) => `<li><b>${esc(l.client || 'Sans nom')}</b>, envoyé le ${esc(dateCourteSansAn(l.creeLe))} <button class="ico-btn" data-oublier="${esc(l.id)}" title="Supprimer ce lien" aria-label="Supprimer ce lien">${icone('trash-2', { taille: 14 })}</button></li>`).join('')}</ul>
+      </details>` : ''}
+    </section>`}`;
+  const parId = (id) => etat.carnets.find((c) => c.id === id);
+  app.querySelector('#nouveau-client')?.addEventListener('click', () => formulaireClient());
+  app.querySelectorAll('[data-fiche]').forEach((tr) => {
+    tr.onclick = (ev) => { if (ev.target.closest('a, button')) return; location.hash = `#/fiche/${tr.dataset.fiche}`; };
+  });
+  app.querySelectorAll('[data-archiver]').forEach((b) => { b.onclick = async () => { await archiverClient(parId(b.dataset.archiver), true); toast('Client archivé'); router(); }; });
+  app.querySelectorAll('[data-ressortir]').forEach((b) => { b.onclick = async () => { await archiverClient(parId(b.dataset.ressortir), false); toast('Client ressorti'); location.hash = `#/fiche/${b.dataset.ressortir}`; }; });
+  app.querySelectorAll('[data-supprimer]').forEach((b) => { b.onclick = () => confirmerSuppressionClient(parId(b.dataset.supprimer)); });
+  app.querySelectorAll('[data-creer-client]').forEach((b) => {
+    b.onclick = async () => {
+      b.disabled = true;
+      try { const c = await clientDepuisDemandeStudio(etat.liens.find((l) => l.id === b.dataset.creerClient)); toast('Client créé (aussi sur le cell)'); location.hash = `#/fiche/${c.id}`; } catch (_) { b.disabled = false; toast('Demande illisible : supprime-la'); }
+    };
+  });
+  app.querySelectorAll('[data-oublier]').forEach((b) => {
+    b.onclick = async () => {
+      if (!b.dataset.confirmer) { b.dataset.confirmer = '1'; b.classList.add('rouge-confirmer'); toast('Clique encore pour supprimer'); setTimeout(() => { delete b.dataset.confirmer; b.classList.remove('rouge-confirmer'); }, 4000); return; }
+      await liensDemande.oublierLien(b.dataset.oublier);
+      etat.liens = (await db.tous('liens')).filter((l) => !l.efface);
+      toast('Supprimé');
+      router();
+    };
+  });
+  if (voirArchives) return;
   app.querySelector('#copier-lien-public').onclick = async () => {
     const url = new URL('../demande.html', location.href).href;
     try { await navigator.clipboard.writeText(url); toast('Lien public copié'); } catch (_) { prompt('Copie ce lien :', url); }
@@ -794,6 +956,63 @@ async function pageClientsStudio() {
     await liensDemande.garderLien(lien);
     etat.liens = (await db.tous('liens')).filter((l) => !l.efface);
     pageClientsStudio();
+  };
+}
+
+// ---------- La fiche d'un client : tout au même endroit, et tous les boutons ----------
+async function pageFicheClient(id) {
+  const c = etat.carnets.find((x) => x.id === id);
+  if (!c) { toast('Ce client n’existe plus'); location.hash = '#/clients'; return; }
+  const vs = voyagesDuClient(c);
+  const cl = c.client || {};
+  const l = etat.liens.find((x) => x.id === c.lienId || x.carnetId === c.id);
+  let d = null;
+  try { d = l?.code ? await decoder(l.code) : vs.find((v) => v.demande)?.demande || null; } catch (_) { d = null; }
+  const lien = lienClient(new URL('../', location.href).href, c.id, c.cle);
+  app.innerHTML = `
+    ${entete(esc(nomDuClient(c)), `${c.actif ? 'En cours' : 'Archivé : tout est gardé'}${destinationClient(c) ? ` · ${esc(destinationClient(c))}` : ''}`, `
+      <a class="btn ghost sm" href="#/clients${c.actif ? '' : '/archives'}">${icone('chevron-left', { taille: 14 })} Clients</a>
+      <button class="btn ghost sm" id="modifier">${icone('pencil', { taille: 14 })} Modifier</button>
+      <button class="btn ghost sm" id="archiver">${icone(c.actif ? 'archive' : 'refresh-cw', { taille: 14 })} ${c.actif ? 'Archiver' : 'Ressortir'}</button>
+      <button class="btn danger sm" id="supprimer">${icone('trash-2', { taille: 14 })} Supprimer</button>`)}
+    <div class="grille-2">
+      <section class="panel">
+        <div class="panel-tete"><h3>${icone('route', { taille: 15 })} ${vs.length > 1 ? 'Ses voyages' : 'Son voyage'}</h3></div>
+        ${vs.length ? `<ul class="voyages-client">${vs.map((v) => `<li><a href="#/voyage/${esc(v.id)}"><b>${esc(v.titre)}</b><span>${esc([itineraire(v), v.dateDebut && dateCourte(v.dateDebut), pluriel(v.jours.length, 'jour')].filter(Boolean).join(' · '))}</span>${v.vendu ? '<span class="etiq ok">Vendu</span>' : ''}${icone('chevron-right', { taille: 16 })}</a></li>`).join('')}</ul>` : '<p class="aide">Pas encore de voyage.</p>'}
+        <div class="rangee-btn" style="margin-top:12px"><button class="btn" id="nouveau-voyage">${icone('plus', { taille: 15 })} ${vs.length ? 'Nouveau voyage pour ce client' : 'Créer son voyage'}</button></div>
+        ${c.actif ? '' : '<p class="aide">Il revient pour un autre voyage ? « Nouveau voyage » le ressort tout seul, avec ses coordonnées.</p>'}
+      </section>
+      <section class="panel">
+        <div class="panel-tete"><h3>${icone('user', { taille: 15 })} Coordonnées</h3></div>
+        <div class="contact-client">${[
+          cl.courriel ? `<a href="mailto:${esc(cl.courriel)}">${icone('mail', { taille: 14 })} ${esc(cl.courriel)}</a>` : '',
+          cl.tel ? `<a href="tel:${esc(String(cl.tel).replace(/[^\d+]/g, ''))}">${icone('phone', { taille: 14 })} ${esc(cl.tel)}</a>` : '',
+        ].filter(Boolean).join('') || '<span class="aide">Aucune. « Modifier » pour ajouter son courriel ou son téléphone.</span>'}</div>
+        <p class="mini-titre">Sa page en direct</p>
+        <div class="rangee-btn">
+          <a class="btn ghost sm" href="#/carnet/${esc(c.id)}">${icone('clock', { taille: 14 })} À venir (${pluriel(c.items.length, 'endroit')})</a>
+          <a class="btn ghost sm" href="${esc(lienPageClient(c))}" target="_blank" rel="noopener">${icone('eye', { taille: 14 })} Voir sa page</a>
+          <button class="btn ghost sm" id="copier-lien">${icone('copy', { taille: 14 })} Copier son lien</button>
+        </div>
+      </section>
+    </div>
+    ${d ? `<section class="panel">
+      <div class="panel-tete"><h3>${icone('inbox', { taille: 15 })} Sa demande</h3><span class="aide">reçue le ${esc(dateCourte(d.envoyeLe || l?.recuLe))}</span></div>
+      <p><b>${esc(destinationDemande(d))}</b>, ${[joursDemande(d) ? pluriel(joursDemande(d), 'jour') : '', voyageursDemande(d), NOM_STYLE[d.style] || ''].filter(Boolean).map(esc).join(', ')}</p>
+      ${d.message ? `<p class="message-client">${esc(d.message)}</p>` : ''}
+      ${l?.code ? `<a class="btn ghost sm" href="#/demande/${esc(l.code)}">${icone('eye', { taille: 14 })} Voir toute la demande</a>` : ''}
+    </section>` : ''}`;
+  app.querySelector('#modifier').onclick = () => formulaireClient(c);
+  app.querySelector('#archiver').onclick = async () => { await archiverClient(c, c.actif); toast(c.actif ? 'Client ressorti' : 'Client archivé'); router(); };
+  app.querySelector('#supprimer').onclick = () => confirmerSuppressionClient(c);
+  app.querySelector('#nouveau-voyage').onclick = async () => {
+    if (!c.actif) await archiverClient(c, false);
+    const v = await nouveauVoyagePour(c);
+    toast('Voyage créé');
+    location.hash = `#/voyage/${v.id}`;
+  };
+  app.querySelector('#copier-lien').onclick = async () => {
+    try { await navigator.clipboard.writeText(lien); toast('Lien copié'); } catch (_) { prompt('Copie ce lien :', lien); }
   };
 }
 
@@ -907,11 +1126,17 @@ function pageVoyage(id, onglet) {
     toast(v.modele ? 'Nouveau voyage créé à partir du modèle' : 'Copie créée');
     location.hash = `#/voyage/${copie.id}`;
   };
-  app.querySelector('#supprimer').onclick = () => ouvrirModale('Supprimer ce voyage ?', `<p>« ${esc(v.titre)} » sera supprimé. Les endroits, eux, restent.</p>`, async () => {
-    clearTimeout(minuterie);
-    await effacerEt('voyages', v.id);
-    location.hash = '#/';
-  }, { ok: 'Supprimer', danger: true });
+  app.querySelector('#supprimer').onclick = () => {
+    // Le seul voyage d'un client : le client part avec (ici et sur le cell). Sinon, juste ce voyage.
+    const cl = clientDuVoyage(v);
+    const avecClient = cl && voyagesDuClient(cl).length <= 1;
+    ouvrirModale('Supprimer ce voyage ?', `<p>« ${esc(v.titre)} » sera supprimé pour de bon.${avecClient ? ` Le client <b>${esc(nomDuClient(cl))}</b> sera aussi supprimé, ici et sur le cell.` : ''} Tes endroits, eux, restent.</p>`, async () => {
+      clearTimeout(minuterie);
+      if (avecClient) await supprimerClient(cl); else await effacerEt('voyages', v.id);
+      toast(avecClient ? 'Voyage et client supprimés' : 'Voyage supprimé');
+      location.hash = avecClient ? '#/clients' : '#/';
+    }, { ok: 'Supprimer', danger: true });
+  };
 
   const boiteDemande = app.querySelector('#demande-voyage');
   let ouvert = true;
@@ -2008,7 +2233,8 @@ function formulaireContributeur(c = null) {
       <label class="champ large"><span>Contact <small>courriel, WhatsApp, Instagram…</small></span><input name="contact" value="${esc(c?.contact)}"></label>
       <label class="champ large"><span>Façon de le payer <small>Interac, virement…</small></span><input name="paiement" value="${esc(c?.paiement)}"></label>
       <label class="champ large"><span>Notes</span><textarea name="notes" rows="2">${esc(c?.notes)}</textarea></label>
-    </div>`, async (val) => {
+    </div>
+    ${c ? `<button type="button" class="btn ghost sm rouge-texte" id="suppr-contrib">${icone('trash-2', { taille: 14 })} Supprimer cet éclaireur</button>` : ''}`, async (val) => {
     if (!val.nom.trim()) return false;
     const objet = { ...(c || { id: db.nouvelId(), creeLe: new Date().toISOString() }), ...val, nom: val.nom.trim() };
     await sauver('contributeurs', objet);
@@ -2017,6 +2243,21 @@ function formulaireContributeur(c = null) {
     if (!c) setTimeout(() => montrerInvitation(objet), 50);
     return true;
   }, { ok: c ? 'Enregistrer' : 'Ajouter' });
+  const suppr = document.getElementById('suppr-contrib');
+  if (suppr) suppr.onclick = () => {
+    // Deux clics, pour ne pas le faire par erreur. Ses endroits déjà acceptés restent dans tes endroits.
+    if (!suppr.dataset.confirmer) { suppr.dataset.confirmer = '1'; suppr.innerHTML = `${icone('trash-2', { taille: 14 })} Cliquer encore pour supprimer ${esc(c.nom)}`; return; }
+    (async () => {
+      await effacerEt('contributeurs', c.id);
+      for (const p of etat.paiements.filter((x) => x.contributeurId === c.id)) await effacerEt('paiements', p.id);
+      for (const e of etat.endroits.filter((x) => x.contributeurId === c.id && x.statut === 'en_attente')) {
+        await db.effacer('endroits', e.id);
+        sync.marquer(sync.cheminEndroit(e));
+      }
+      etat.endroits = etat.endroits.filter((x) => !(x.contributeurId === c.id && x.statut === 'en_attente'));
+      fermerModale(); toast('Éclaireur supprimé'); router();
+    })();
+  };
 }
 
 function ongletListeContrib(zone, bilans) {
@@ -2591,11 +2832,16 @@ async function synchroniser(forcer = false) {
   if (!forcer && Date.now() - derniereSync < 60000) return 0;
   derniereSync = Date.now();
   try {
+    const signature = () => [...etat.carnets, ...etat.voyages].map((x) => `${x.id}:${x.modifieLe}`).sort().join('|');
+    const avant = signature();
     const { nouveaux } = await sync.recevoir();
     const recus = await liensDemande.relever();
     await charger();
     if (recus.length) toast(recus.length > 1 ? `${recus.length} nouvelles demandes de voyage` : `Nouvelle demande de ${recus[0].nom || recus[0].client || 'voyage'}`);
-    if (recus.length && !nouveaux && modale.hidden && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) router();
+    // Un client créé, archivé ou supprimé sur le cell : la page se met à jour (jamais pendant qu'on écrit).
+    const clientsChanges = avant !== signature();
+    const tranquille = modale.hidden && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) && !document.activeElement?.isContentEditable;
+    if ((recus.length || clientsChanges) && !nouveaux && tranquille && !/^#\/(voyage|carnet)\//.test(location.hash)) router();
     if (nouveaux) {
       toast(pluriel(nouveaux, 'nouvel endroit reçu du cellulaire', 'nouveaux endroits reçus du cellulaire'));
       // Ne pas redessiner une page où l'on est en train d'écrire.

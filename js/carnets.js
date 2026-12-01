@@ -220,6 +220,18 @@ export async function publier(id) {
   try { return await travail; } finally { enCours.delete(id); }
 }
 
+// Client supprimé : sa page en ligne est retirée (si internet manque, elle reste illisible sans son lien).
+export async function retirerPage(id) {
+  try {
+    const cfg = await sync.lireConfig();
+    if (!cfg || !navigator.onLine) return;
+    const url = `/repos/${DEPOT_CARNETS}/contents/${cheminPublic(id)}`;
+    const actuel = await api(cfg.jeton, `${url}?ref=${BRANCHE_CARNETS}`);
+    if (!actuel.ok) return;
+    await api(cfg.jeton, url, { methode: 'DELETE', corps: { message: 'Retirer un carnet', sha: actuel.donnees.sha, branch: BRANCHE_CARNETS } });
+  } catch (_) { /* pas grave */ }
+}
+
 // ---------- Les choix du client ----------
 // Le client dépose ses choix (chiffrés) ; on prend le dernier dépôt.
 export async function lireChoix(c) {
