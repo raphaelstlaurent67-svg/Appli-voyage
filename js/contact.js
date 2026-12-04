@@ -5,7 +5,7 @@
 // FormSubmit t'envoie un courriel « Activate form » : clique sur le bouton une seule fois.
 export const CONTACT = {
   courriel: '', // ex. : 'voyages.exemple@gmail.com'
-  cell: '', // ex. : '514 555-1234' (optionnel : le client peut aussi t'écrire par texto)
+  cell: '438 367-5006', // ex. : '514 555-1234' (optionnel : le client peut aussi t'écrire par texto)
 };
 
 // Page « Qui je suis » du site (site/qui.html).
