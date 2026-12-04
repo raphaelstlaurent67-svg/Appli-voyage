@@ -5,11 +5,12 @@ import './clavier.js';
 import { icone } from './icones.js';
 import { photo, PHOTOS_PAYS, PHOTOS_FOND } from './photos.js';
 import { MARQUE } from './marque.js';
+import { QUI_JE_SUIS } from './contact.js';
 import { TOUS_PAYS, NOM_EN, sansAccents } from './noms-pays.js';
 
 const TXT = {
   fr: {
-    navComment: 'Notre méthode', navRecois: 'Ce que vous recevez', navFaq: 'Questions',
+    navComment: 'Notre méthode', navRecois: 'Ce que vous recevez', navFaq: 'Questions', navQui: 'Qui je suis',
     cta: 'Demander mon voyage', ctaCourt: 'Commencer', voirComment: 'Notre méthode',
     surtitre: 'Itinéraires de voyage sur mesure',
     titre: 'Votre grand voyage, conçu sur mesure.',
@@ -62,7 +63,7 @@ const TXT = {
     pied: 'Itinéraires de voyage sur mesure', credits: 'Photos : Unsplash', contrib: 'Devenir éclaireur', voirExemple: 'Voir un exemple',
   },
   en: {
-    navComment: 'Our approach', navRecois: 'What you get', navFaq: 'Questions',
+    navComment: 'Our approach', navRecois: 'What you get', navFaq: 'Questions', navQui: 'About me',
     cta: 'Plan my trip', ctaCourt: 'Start', voirComment: 'Our approach',
     surtitre: 'Custom travel itineraries',
     titre: 'Your big trip, designed around you.',
@@ -312,6 +313,8 @@ function egaliserEtapes() {
   if (fermees.length) li.forEach((x) => { x.style.minHeight = `${h}px`; });
 }
 addEventListener('resize', () => { clearTimeout(egaliserEtapes.t); egaliserEtapes.t = setTimeout(egaliserEtapes, 150); });
+// « Qui je suis » : le lien apparaît dès qu'il y a une photo ou une histoire (js/contact.js).
+if (QUI_JE_SUIS.photo || QUI_JE_SUIS.histoire.trim()) document.querySelectorAll('[data-qui]').forEach((el) => { el.hidden = false; });
 remplirTextes();
 egaliserEtapes();
 document.fonts?.ready.then(egaliserEtapes);

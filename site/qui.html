@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- Bouclier : seul le code de l'appli peut s'exécuter ici, et il ne peut parler qu'aux services prévus. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f4ea">
+  <title>Qui je suis</title>
+  <meta name="description" content="Qui prépare votre voyage.">
+  <link rel="icon" href="../icons/demande.svg" type="image/svg+xml">
+  <link rel="preload" href="../fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+  <!-- Tout le contenu de cette page se remplit dans js/contact.js (QUI_JE_SUIS et CONTACT). -->
+  <header class="nav">
+    <div class="enveloppe nav-int">
+      <a class="marque" href="./"><span class="marque-ico" data-ico="compass"></span><span data-marque></span></a>
+      <div class="nav-droite">
+        <div class="langue" role="group" aria-label="Langue / Language"><button data-langue="fr">FR</button><button data-langue="en">EN</button></div>
+        <a class="bouton petit" data-demande><span class="long" data-t="cta"></span><span class="court" data-t="ctaCourt"></span></a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="section qui">
+      <div class="enveloppe qui-int">
+        <div class="qui-photo" id="qui-photo"></div>
+        <div class="qui-texte">
+          <p class="surtitre" data-t="surtitre"></p>
+          <h1 id="qui-nom"></h1>
+          <p class="qui-role" id="qui-role"></p>
+          <div class="qui-histoire" id="qui-histoire"></div>
+          <ul class="qui-contact" id="qui-contact"></ul>
+          <div class="boutons"><a class="bouton grand" data-demande><span data-t="cta"></span><span data-ico="arrow-right"></span></a></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pied">
+    <div class="enveloppe pied-int">
+      <span class="marque"><span class="marque-ico" data-ico="compass"></span><span data-marque></span></span>
+      <span><a href="./" data-t="accueil"></a></span>
+    </div>
+  </footer>
+  <script type="module" src="../js/site-qui.js"></script>
+</body>
+</html>
