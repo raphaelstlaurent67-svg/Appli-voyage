@@ -90,9 +90,16 @@ function blobVersTexte(blob) {
   });
 }
 
+// Décodé à la main : fetch('data:…') est bloqué par la règle de sécurité des pages (connect-src),
+// et les photos d'une copie ou d'un éclaireur n'arrivaient jamais.
 async function texteVersBlob(dataUrl) {
-  const rep = await fetch(dataUrl);
-  return rep.blob();
+  const m = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(String(dataUrl || ''));
+  if (!m) throw new Error('Photo illisible dans ce fichier.');
+  if (!m[2]) return new Blob([decodeURIComponent(m[3])], { type: m[1] || 'text/plain' });
+  const bin = atob(m[3]);
+  const octets = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) octets[i] = bin.charCodeAt(i);
+  return new Blob([octets], { type: m[1] || 'application/octet-stream' });
 }
 
 export async function exporterTout() {
@@ -149,13 +156,27 @@ export async function importerTout(donnees) {
 
 // Fichier envoyé par un contributeur : on prend seulement ses endroits et ses photos.
 // Ils arrivent « à valider » ; un endroit déjà accepté ou refusé garde sa décision.
+// Ce que seul le Studio décide : un fichier d'éclaireur ne peut pas l'apporter tout fait
+// (ex. un résultat de carte « trouvé » inventé pour passer la vérification anti-fraude).
+const CHAMPS_STUDIO = ['statut', 'decideLe', 'recuLe', 'raisonRefus', 'raison', 'verifCarte', 'verifNote', 'verifNiveau', 'contributeurId', 'paye', 'payeLe'];
+// Une photo reçue doit être une image (jamais une page web ou un script déguisé).
+const PHOTO_OK = /^data:image\/(jpeg|png|webp|gif|heic|heif|avif);base64,/i;
+
 export async function importerContribution(donnees, contributeurId) {
   if (!donnees || donnees.format !== 'appli-voyage') throw new Error("Ce fichier n'est pas une sauvegarde de l'appli.");
   let nouveaux = 0;
-  for (const e of donnees.endroits || []) {
+  const photosPermises = new Set();
+  for (const brut of Array.isArray(donnees.endroits) ? donnees.endroits : []) {
+    if (!brut || typeof brut !== 'object' || typeof brut.id !== 'string' || !brut.id) continue;
+    const e = { ...brut };
+    for (const k of CHAMPS_STUDIO) delete e[k];
     const actuel = await lire('endroits', e.id);
+    // Un endroit qui est à TOI (ou à un autre éclaireur) n'est jamais remplacé par le fichier d'un éclaireur :
+    // sinon une erreur (ou un tricheur) pourrait prendre tes fiches et se faire payer pour elles.
+    if (actuel && actuel.contributeurId !== contributeurId) continue;
     if (actuel && (e.modifieLe || '') <= (actuel.modifieLe || '')) continue;
-    const garde = actuel && actuel.contributeurId === contributeurId && actuel.statut !== 'en_attente';
+    (e.photos || []).forEach((id) => photosPermises.add(id));
+    const garde = actuel && actuel.statut !== 'en_attente';
     await ecrire('endroits', {
       ...e, contributeurId,
       statut: garde ? actuel.statut : 'en_attente',
@@ -164,7 +185,8 @@ export async function importerContribution(donnees, contributeurId) {
     });
     if (!actuel) nouveaux++;
   }
-  for (const p of donnees.photos || []) {
+  for (const p of Array.isArray(donnees.photos) ? donnees.photos : []) {
+    if (!p || !photosPermises.has(p.id) || !PHOTO_OK.test(String(p.data || ''))) continue;
     if (!(await lire('photos', p.id))) await ecrire('photos', { id: p.id, blob: await texteVersBlob(p.data) });
   }
   return nouveaux;

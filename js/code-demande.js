@@ -55,6 +55,8 @@ const liste = (x) => (Array.isArray(x) ? x.slice(0, 50) : []);
 function nettoyer(d) {
   const o = {};
   for (const [k, val] of Object.entries(d)) {
+    // « __proto__ » dans un lien trafiqué changerait la forme de l'objet : on l'ignore.
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
     if (NOMBRES.includes(k)) o[k] = val == null || val === '' ? val : nombre(val);
     else if (k === 'pays') o.pays = liste(val).map((p) => Object.fromEntries(Object.entries(objet(p)).map(([a, b]) => [a, texte(b)])));
     else if (k === 'regions') o.regions = liste(val).map(texte);
