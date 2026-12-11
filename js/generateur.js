@@ -20,6 +20,7 @@ import * as liensDemande from './liens-demande.js';
 import { avecEssai, estEssai, ENDROITS_ESSAI } from './essai.js';
 import { brancherMenu, boutonMenu, fermerMenu, menuOuvert, copier } from './menu-contextuel.js';
 import { ouvrirPalette, paletteOuverte } from './palette.js';
+import * as premium from './premium.js';
 
 const etat = { endroits: [], voyages: [], contributeurs: [], paiements: [], carnets: [], liens: [], taux: { ...TAUX_PAR_DEFAUT }, regles: null };
 const urlsPhotos = new Map();
@@ -71,13 +72,8 @@ const nombre = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.'));
 const dateCourte = (iso) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
 
-function toast(message) {
-  const t = document.getElementById('toast');
-  t.textContent = message;
-  t.classList.add('visible');
-  clearTimeout(toast.minuterie);
-  toast.minuterie = setTimeout(() => t.classList.remove('visible'), 2600);
-}
+// Message en bas : toast('…'), toast('…', { ton: 'ok' | 'erreur' }), toast('…', { annuler: () => … }).
+const toast = premium.creerToast(document.getElementById('toast'));
 
 function enCAD(montant, devise) {
   const m = nombre(montant);
@@ -634,7 +630,7 @@ async function pageDemande(code) {
   let d;
   try { d = await decoder(code); } catch (_) {
     app.innerHTML = `${entete('Demande de voyage', '')}
-      <div class="panel vide-bloc">${icone('triangle-alert', { taille: 26, epaisseur: 1.6 })}<b>Ce lien ne fonctionne pas</b><span>Il est peut-être coupé. Demande au client de te renvoyer son message en entier, ou colle-le dans « Fiche client ».</span><a class="btn" href="#/demandes">Aller à Fiche client</a></div>`;
+      <div class="panel vide-bloc">${premium.mascotte('oups', 84)}<b>Ce lien ne fonctionne pas</b><span>Il est peut-être coupé. Demande au client de te renvoyer son message en entier, ou colle-le dans « Fiche client ».</span><a class="btn" href="#/demandes">Aller à Fiche client</a></div>`;
     return;
   }
   const existe = voyageDeDemande(d);
@@ -698,7 +694,7 @@ async function pageDemandes() {
     <h2 class="titre-section">Demandes reçues <small>${pluriel(recues.length, 'voyage créé', 'voyages créés')} à partir d'une fiche</small></h2>
     ${recues.length ? `<section class="panel"><table class="tableau"><thead><tr><th>Client</th><th>Pays</th><th>Départ</th><th>Reçue le</th><th class="num">Endroits</th></tr></thead><tbody>
       ${recues.map((v) => `<tr class="cliquable" data-ouvrir="${esc(v.id)}"><td><b>${esc(v.client || v.demande.nom)}</b></td><td>${esc(v.demande.pays.length ? v.demande.pays.map((p) => p.nom).join(', ') : v.demande.regions?.join(', ') || 'À décider')}</td><td>${esc(dateCourte(v.dateDebut))}</td><td>${esc(dateCourte(v.demande.envoyeLe))}</td><td class="num">${nbEndroits(v)}</td></tr>`).join('')}
-      </tbody></table></section>` : '<p class="vide-ligne">Aucune demande pour l\'instant.</p>'}`;
+      </tbody></table></section>` : `<div class="panel vide-bloc">${premium.mascotte('attend', 84)}<b>Aucune demande pour l’instant</b><span>Elles arrivent ici toutes seules.</span></div>`}`;
   const champ = app.querySelector('#courriel');
   const langue = app.querySelector('#langue-fiche');
   const champTel = app.querySelector('#tel-fiche');
@@ -852,7 +848,7 @@ function formulaireClient(c = null) {
     fiche.ville = val.ville.trim();
     fiche.pays = val.pays.trim();
     await sauverClient(fiche);
-    if (!c) { await nouveauVoyagePour(fiche); toast('Client créé (aussi sur le cell)'); location.hash = `#/fiche/${fiche.id}`; return true; }
+    if (!c) { await nouveauVoyagePour(fiche); toast('Client créé (aussi sur le cell)', { ton: 'ok' }); location.hash = `#/fiche/${fiche.id}`; return true; }
     toast('Client modifié');
     router();
     return true;
@@ -933,7 +929,7 @@ async function pageClientsStudio(voirArchives = false) {
           </td>
         </tr>`;
       }).join('')}
-      </tbody></table></section>` : `<p class="vide-ligne">${voirArchives ? 'Aucun client archivé.' : 'Aucun client en cours.'}</p>`}
+      </tbody></table></section>` : `<div class="panel vide-bloc">${premium.mascotte('attend', 84)}<b>${voirArchives ? 'Aucun client archivé' : 'Aucun client en cours'}</b></div>`}
     ${!voirArchives && archives.length ? `<p class="lien-archives"><a class="btn ghost" href="#/clients/archives">${icone('archive', { taille: 15 })} Voir les archivés (${archives.length})</a></p>` : ''}
     ${voirArchives ? '' : `
     <section class="panel nouveau-client">
@@ -953,13 +949,13 @@ async function pageClientsStudio(voirArchives = false) {
     tr.onclick = (ev) => { if (ev.target.closest('a, button')) return; location.hash = `#/fiche/${tr.dataset.fiche}`; };
     tr.onkeydown = (ev) => { if (ev.key === 'Enter' && ev.target === tr) location.hash = `#/fiche/${tr.dataset.fiche}`; };
   });
-  app.querySelectorAll('[data-archiver]').forEach((b) => { b.onclick = async () => { await archiverClient(parId(b.dataset.archiver), true); toast('Client archivé'); router(); }; });
+  app.querySelectorAll('[data-archiver]').forEach((b) => { b.onclick = async () => { const c = parId(b.dataset.archiver); await archiverClient(c, true); toast('Client archivé', { annuler: async () => { await archiverClient(c, false); router(); } }); router(); }; });
   app.querySelectorAll('[data-ressortir]').forEach((b) => { b.onclick = async () => { await archiverClient(parId(b.dataset.ressortir), false); toast('Client ressorti'); location.hash = `#/fiche/${b.dataset.ressortir}`; }; });
   app.querySelectorAll('[data-supprimer]').forEach((b) => { b.onclick = () => confirmerSuppressionClient(parId(b.dataset.supprimer)); });
   app.querySelectorAll('[data-creer-client]').forEach((b) => {
     b.onclick = async () => {
       b.disabled = true;
-      try { const c = await clientDepuisDemandeStudio(etat.liens.find((l) => l.id === b.dataset.creerClient)); toast('Client créé (aussi sur le cell)'); location.hash = `#/fiche/${c.id}`; } catch (_) { b.disabled = false; toast('Demande illisible : supprime-la'); }
+      try { const c = await clientDepuisDemandeStudio(etat.liens.find((l) => l.id === b.dataset.creerClient)); toast('Client créé (aussi sur le cell)', { ton: 'ok' }); location.hash = `#/fiche/${c.id}`; } catch (_) { b.disabled = false; toast('Demande illisible : supprime-la', { ton: 'erreur' }); }
     };
   });
   app.querySelectorAll('[data-oublier]').forEach((b) => {
@@ -974,7 +970,7 @@ async function pageClientsStudio(voirArchives = false) {
   if (voirArchives) return;
   app.querySelector('#copier-lien-public').onclick = async () => {
     const url = new URL('../demande.html', location.href).href;
-    try { await navigator.clipboard.writeText(url); toast('Lien public copié'); } catch (_) { prompt('Copie ce lien :', url); }
+    try { await navigator.clipboard.writeText(url); toast('Lien public copié', { ton: 'ok' }); } catch (_) { prompt('Copie ce lien :', url); }
   };
   app.querySelector('#copier-lien-client').onclick = async () => {
     const champNom = app.querySelector('#nom-client');
@@ -1030,16 +1026,16 @@ async function pageFicheClient(id) {
       ${l?.code ? `<a class="btn ghost sm" href="#/demande/${esc(l.code)}">${icone('eye', { taille: 14 })} Voir toute la demande</a>` : ''}
     </section>` : ''}`;
   app.querySelector('#modifier').onclick = () => formulaireClient(c);
-  app.querySelector('#archiver').onclick = async () => { await archiverClient(c, c.actif); toast(c.actif ? 'Client ressorti' : 'Client archivé'); router(); };
+  app.querySelector('#archiver').onclick = async () => { await archiverClient(c, c.actif); toast(c.actif ? 'Client ressorti' : 'Client archivé', { annuler: async () => { await archiverClient(c, c.actif); router(); } }); router(); };
   app.querySelector('#supprimer').onclick = () => confirmerSuppressionClient(c);
   app.querySelector('#nouveau-voyage').onclick = async () => {
     if (!c.actif) await archiverClient(c, false);
     const v = await nouveauVoyagePour(c);
-    toast('Voyage créé');
+    toast('Voyage créé', { ton: 'ok' });
     location.hash = `#/voyage/${v.id}`;
   };
   app.querySelector('#copier-lien').onclick = async () => {
-    try { await navigator.clipboard.writeText(lien); toast('Lien copié'); } catch (_) { prompt('Copie ce lien :', lien); }
+    try { await navigator.clipboard.writeText(lien); toast('Lien copié', { ton: 'ok' }); } catch (_) { prompt('Copie ce lien :', lien); }
   };
 }
 
@@ -1097,17 +1093,17 @@ async function pageCarnetStudio(id) {
   aVenir.brancherAVenir(app.querySelector('#a-venir'), c, parId, { sauver, recharger, choisirEndroit, editerMot, ajouterItem: carnets.ajouterItem, toast });
   aVenir.brancherReglages(app.querySelector('#envoi'), c, { sauver, recharger });
   const tous = app.querySelector('#ajouter-tous');
-  if (tous) tous.onclick = async () => { for (const e of aAjouter) carnets.ajouterItem(c, e.id); await sauver(); toast('Ajoutés à sa file'); recharger(); };
+  if (tous) tous.onclick = async () => { for (const e of aAjouter) carnets.ajouterItem(c, e.id); await sauver(); toast('Ajoutés à sa file', { ton: 'ok' }); recharger(); };
   app.querySelector('#ajouter-un').onclick = async () => {
     const dans = new Set(c.items.map((i) => i.endroitId));
     const libres = etat.endroits.filter((e) => !dans.has(e.id) && !e.contributeurId).sort((a, b) => ((b.ville || '') === c.ville) - ((a.ville || '') === c.ville) || (b.creeLe || '').localeCompare(a.creeLe || ''));
     if (!libres.length) { toast('Tous tes endroits sont déjà dans ce voyage'); return; }
     const x = await choisirEndroit({ titre: `Ajouter pour ${prenom}`, options: libres.map((e) => ({ id: e.id, nom: e.nom, detail: [e.sousType || e.type, e.ville].filter(Boolean).join(', ') })) });
     if (!x) return;
-    carnets.ajouterItem(c, x); await sauver(); toast('Ajouté à sa file'); recharger();
+    carnets.ajouterItem(c, x); await sauver(); toast('Ajouté à sa file', { ton: 'ok' }); recharger();
   };
   app.querySelector('#copier-lien').onclick = async () => {
-    try { await navigator.clipboard.writeText(lien); toast('Son lien est copié'); } catch (_) { prompt('Copie son lien :', lien); }
+    try { await navigator.clipboard.writeText(lien); toast('Son lien est copié', { ton: 'ok' }); } catch (_) { prompt('Copie son lien :', lien); }
   };
 }
 
@@ -1440,7 +1436,7 @@ function ongletItineraire(v, zone, enregistrer, majCrumb) {
     if (!jour) { toast("Ajoute d'abord une ville au parcours (étape 1)"); return; }
     jour.items.push({ id: db.nouvelId(), endroitId: b.dataset.ajouter, noteClient: '' });
     apresChangement();
-    toast(`Ajouté au jour ${v.jours.indexOf(jour) + 1}`);
+    toast(`Ajouté au jour ${v.jours.indexOf(jour) + 1}`, { ton: 'ok' });
   });
 
   // --- Jours ---
@@ -1473,7 +1469,7 @@ function ongletItineraire(v, zone, enregistrer, majCrumb) {
           </header>
           <ul class="items">${lignes || `<li class="depot">${icone('plus', { taille: 15 })} Glisse des endroits ici</li>`}</ul>
         </article>`;
-    }).join('') || `<div class="panel vide-bloc">${icone('route', { taille: 26, epaisseur: 1.6 })}<b>Pas encore de journées</b><span>Ajoute une ville au parcours (étape 1) : ses journées apparaîtront ici.</span></div>`;
+    }).join('') || `<div class="panel vide-bloc">${premium.mascotte('attend', 84)}<b>Pas encore de journées</b><span>Ajoute une ville au parcours (étape 1) : ses journées apparaîtront ici.</span></div>`;
     afficherPhotos($('#jours'));
   }
   function choisirJour(id) {
@@ -1590,6 +1586,12 @@ function ongletItineraire(v, zone, enregistrer, majCrumb) {
   }
 
   function apresChangement() { enregistrer(); rendreJours(); rendreBiblio(); rendreResume(); majCarte(); majCrumb(); }
+  // Retirer un endroit de la journée, avec « Annuler » pendant 5 s (il revient à la même place).
+  function retirerAvecAnnuler(p) {
+    const [item] = p.j.items.splice(p.k, 1);
+    apresChangement();
+    toast('Retiré du voyage', { annuler: () => { p.j.items.splice(Math.min(p.k, p.j.items.length), 0, item); apresChangement(); } });
+  }
   function rendreTout() { rendreEtapes(); rendreFiltres(); rendreBiblio(); rendreJours(); rendreResume(); majCarte(); majCrumb(); }
 
   // --- Clic droit dans l'itinéraire : un endroit de la journée, une journée, un endroit de la liste, une ville ---
@@ -1619,7 +1621,7 @@ function ongletItineraire(v, zone, enregistrer, majCrumb) {
       carteUrl && { texte: 'Ouvrir dans Google Maps', ico: 'map', action: () => window.open(carteUrl, '_blank', 'noopener') },
       e && { texte: e.coupDeCoeur ? 'Retirer le coup de cœur' : 'Coup de cœur', ico: 'heart', coche: !!e.coupDeCoeur, action: async () => { e.coupDeCoeur = !e.coupDeCoeur; await sauver('endroits', e); apresChangement(); } },
       '-',
-      it.choixClient ? { texte: 'Choisi par le client : reste dans le voyage', ico: 'lock', desactive: true } : { texte: 'Retirer du voyage', ico: 'x', danger: true, raccourci: 'Suppr', action: () => { p.j.items.splice(p.k, 1); apresChangement(); toast('Retiré du voyage'); } },
+      it.choixClient ? { texte: 'Choisi par le client : reste dans le voyage', ico: 'lock', desactive: true } : { texte: 'Retirer du voyage', ico: 'x', danger: true, raccourci: 'Suppr', action: () => retirerAvecAnnuler(p) },
     ] };
   });
   brancherMenu(zone, '[data-jour]', (el) => {
@@ -1643,7 +1645,7 @@ function ongletItineraire(v, zone, enregistrer, majCrumb) {
     const carteUrl = lienCarte(e);
     return { titre: e.nom, sous: [e.sousType || e.type || categorie(e).nom, e.ville].filter(Boolean).join(', '), items: [
       jour && { texte: `Ajouter au jour ${n + 1}`, ico: 'plus', raccourci: 'Entrée', action: () => el.querySelector('[data-ajouter]')?.click() },
-      n >= 0 && n < v.jours.length - 1 && { texte: `Ajouter au jour ${n + 2}`, ico: 'plus', action: () => { v.jours[n + 1].items.push({ id: db.nouvelId(), endroitId: e.id, noteClient: '' }); apresChangement(); toast(`Ajouté au jour ${n + 2}`); } },
+      n >= 0 && n < v.jours.length - 1 && { texte: `Ajouter au jour ${n + 2}`, ico: 'plus', action: () => { v.jours[n + 1].items.push({ id: db.nouvelId(), endroitId: e.id, noteClient: '' }); apresChangement(); toast(`Ajouté au jour ${n + 2}`, { ton: 'ok' }); } },
       '-',
       { texte: e.coupDeCoeur ? 'Retirer le coup de cœur' : 'Coup de cœur', ico: 'heart', coche: !!e.coupDeCoeur, action: async () => { e.coupDeCoeur = !e.coupDeCoeur; await sauver('endroits', e); rendreBiblio(); } },
       carteUrl && { texte: 'Ouvrir dans Google Maps', ico: 'map', action: () => window.open(carteUrl, '_blank', 'noopener') },
@@ -1672,7 +1674,7 @@ function ongletItineraire(v, zone, enregistrer, majCrumb) {
     const p = li && ouEst(li.dataset.item);
     if (!p || p.j.items[p.k].choixClient) return;
     ev.preventDefault();
-    p.j.items.splice(p.k, 1); apresChangement(); toast('Retiré du voyage');
+    retirerAvecAnnuler(p);
   });
   rendreTout();
 }
@@ -2136,7 +2138,7 @@ async function ongletSuivi(v, zone, enregistrer) {
       champ('#publier').disabled = true;
       const photos = await garderPhotos(fichiers);
       s.nouvelles.push({ id: db.nouvelId(), date: new Date().toISOString(), texte, lieu: champ('#n-lieu').value.trim(), video, photos });
-      toast('Nouvelle ajoutée. Renvoie la page au client.');
+      toast('Nouvelle ajoutée. Renvoie la page au client.', { ton: 'ok' });
       sauverEtRendre();
     };
     zone.querySelectorAll('[data-effacer-nouvelle]').forEach((b) => { b.onclick = () => { s.nouvelles = s.nouvelles.filter((n) => n.id !== b.dataset.effacerNouvelle); sauverEtRendre(); }; });
@@ -2169,7 +2171,7 @@ async function ongletSuivi(v, zone, enregistrer) {
       }
       if (options.length < 2) return toast('Il faut au moins 2 options');
       s.choix.push({ id: db.nouvelId(), question, options, reponse: '' });
-      toast('Choix ajouté');
+      toast('Choix ajouté', { ton: 'ok' });
       sauverEtRendre();
     };
     zone.querySelectorAll('[data-marquer]').forEach((b) => {
@@ -2189,7 +2191,7 @@ async function ongletSuivi(v, zone, enregistrer) {
     zone.querySelectorAll('[data-langue-visite]').forEach((b) => {
       b.onclick = () => { langueVisite = b.dataset.langueVisite; zone.querySelectorAll('[data-langue-visite]').forEach((x) => x.classList.toggle('on', x === b)); majVisite(); };
     });
-    champ('#copier-visite').onclick = async () => { try { await navigator.clipboard.writeText(champ('#v-texte').value); toast('Courriel copié'); } catch (_) { champ('#v-texte').select(); } };
+    champ('#copier-visite').onclick = async () => { try { await navigator.clipboard.writeText(champ('#v-texte').value); toast('Courriel copié', { ton: 'ok' }); } catch (_) { champ('#v-texte').select(); } };
     majVisite();
 
     champ('#telecharger-suivi').onclick = () => envoyerSuivi(v, contact, false);
@@ -2344,7 +2346,7 @@ function montrerInvitation(c) {
   ouvrirModale(`Le lien de ${esc(c.nom)}`, `
     <p class="doux">Envoie ce lien à ${esc(c.nom)}. Sur son cellulaire, il ouvre l'appli des éclaireurs, déjà à son nom. Quand ses endroits sont prêts, il touche « Envoyer » et te transmet un fichier, que tu importes dans « Mes données ».</p>
     <div class="lien-invit"><code>${esc(l)}</code></div>`, async () => {
-    try { await navigator.clipboard.writeText(l); toast('Lien copié'); } catch (_) { prompt('Copie ce lien :', l); }
+    try { await navigator.clipboard.writeText(l); toast('Lien copié', { ton: 'ok' }); } catch (_) { prompt('Copie ce lien :', l); }
     return true;
   }, { ok: 'Copier le lien' });
 }
@@ -2396,7 +2398,7 @@ function ongletListeContrib(zone, bilans) {
   if (!bilans.length) {
     zone.innerHTML = `
       <div class="panel vide-bloc">
-        ${icone('users', { taille: 28, epaisseur: 1.6 })}
+        ${premium.mascotte('attend', 84)}
         <b>Aucun éclaireur pour l'instant</b>
         <span>Ajoute une personne de confiance, puis crée sa mission : la ville, les dates, le voyage payé.</span>
         <button class="btn" id="ajout-vide">${icone('user-plus', { taille: 15 })} Ajouter un éclaireur</button>
@@ -2550,8 +2552,8 @@ function chercherEnLigne(pid, moteur) {
     return new Promise((ok) => c.toBlob(ok, 'image/png'));
   });
   navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
-    .then(() => toast(`Photo copiée : dans ${m[1]}, fais Ctrl+V`))
-    .catch(() => toast('Copie impossible : enregistre la photo et dépose-la dans la page'));
+    .then(() => toast(`Photo copiée : dans ${m[1]}, fais Ctrl+V`, { ton: 'ok' }))
+    .catch(() => toast('Copie impossible : enregistre la photo et dépose-la dans la page', { ton: 'erreur' }));
 }
 
 async function decider(id, statut, raison = '') {
@@ -2653,12 +2655,12 @@ async function ouvrirRapport(id, forcer = false) {
   modale.querySelectorAll('[data-chercher]').forEach((b) => { b.onclick = () => chercherEnLigne(b.dataset.chercher, b.dataset.moteur); });
   modale.querySelectorAll('[data-preuve]').forEach((b) => {
     b.onclick = async () => {
-      try { await navigator.clipboard.writeText(verif.messagePreuve(e, c, b.dataset.preuve)); toast('Message copié : colle-le dans ta conversation avec lui'); } catch (_) { toast('Copie impossible'); }
+      try { await navigator.clipboard.writeText(verif.messagePreuve(e, c, b.dataset.preuve)); toast('Message copié : colle-le dans ta conversation avec lui', { ton: 'ok' }); } catch (_) { toast('Copie impossible', { ton: 'erreur' }); }
     };
   });
   modale.querySelector('#reverifier').onclick = () => ouvrirRapport(id, true);
   const acc = modale.querySelector('#r-accepter');
-  if (acc) acc.onclick = async () => { await decider(id, 'accepte'); fermerModale(); toast('Endroit accepté'); router(); };
+  if (acc) acc.onclick = async () => { await decider(id, 'accepte'); fermerModale(); toast('Endroit accepté', { ton: 'ok' }); router(); };
   const ref = modale.querySelector('#r-refuser');
   if (ref) ref.onclick = () => demanderRefus(id, pireRaison);
   const zoneCarte = modale.querySelector('#carte-rapport');
@@ -2678,7 +2680,7 @@ function ongletSoumissions(zone) {
   const liste = aValider().sort((a, b) => (a.recuLe || '').localeCompare(b.recuLe || ''));
   indexVerif = null;
   if (!liste.length) {
-    zone.innerHTML = `<div class="panel vide-bloc">${icone('circle-check-big', { taille: 28, epaisseur: 1.6 })}<b>Rien à valider</b><span>Quand tu importes le fichier d'un éclaireur (dans « Mes données »), ses nouveaux endroits arrivent ici et sont vérifiés tout seuls.</span></div>`;
+    zone.innerHTML = `<div class="panel vide-bloc">${premium.mascotte('fete', 84)}<b>Rien à valider</b><span>Quand tu importes le fichier d'un éclaireur (dans « Mes données »), ses nouveaux endroits arrivent ici et sont vérifiés tout seuls.</span></div>`;
     return;
   }
   zone.innerHTML = `
@@ -2715,7 +2717,7 @@ function ongletSoumissions(zone) {
     b.onclick = async () => {
       const r = rapports.get(b.dataset.accepter);
       if (r?.niveau === 'rouge' && !confirm(`Cette fiche a la note ${r.score}/100 (${r.raison}). L'accepter quand même ?`)) return;
-      await decider(b.dataset.accepter, 'accepte'); toast('Endroit accepté'); router();
+      await decider(b.dataset.accepter, 'accepte'); toast('Endroit accepté', { ton: 'ok' }); router();
     };
   });
   zone.querySelectorAll('[data-refuser]').forEach((b) => { b.onclick = () => demanderRefus(b.dataset.refuser, rapports.get(b.dataset.refuser)?.niveau === 'rouge' ? rapports.get(b.dataset.refuser).raison : ''); });
@@ -2794,7 +2796,7 @@ function ongletRegles(zone) {
     };
     await db.ecrireReglage('reglesContrib', nouvelles);
     etat.regles = { ...REGLES_DEFAUT, ...nouvelles };
-    toast('Règles enregistrées');
+    toast('Règles enregistrées', { ton: 'ok' });
   };
 }
 
@@ -2876,7 +2878,7 @@ async function pageDonnees() {
       ev.target.disabled = false;
       if (!t.ok) { msg.textContent = t.message; return; }
       await sync.enregistrerConfig(t.depot, app.querySelector('#sync-jeton').value);
-      toast('Nouvelle clé enregistrée');
+      toast('Nouvelle clé enregistrée', { ton: 'ok' });
       router();
     };
   } else {
@@ -3005,7 +3007,7 @@ function itemsVoyage(v) {
       { texte: v.modele ? 'Utiliser ce modèle' : 'Dupliquer', ico: 'copy', action: async () => { const copie = dupliquer(v); await sauver('voyages', copie); toast(v.modele ? 'Nouveau voyage créé à partir du modèle' : 'Copie créée'); location.hash = `#/voyage/${copie.id}`; } },
       { texte: v.vendu ? 'Plus vendu' : 'Marquer vendu', ico: 'banknote', coche: v.vendu, action: async () => { v.vendu = !v.vendu; v.venduLe = v.vendu ? v.venduLe || aujourdhui() : ''; await sauver('voyages', v); toast(v.vendu ? 'Marqué comme vendu' : 'Plus marqué comme vendu'); router(); } },
       { texte: v.modele ? 'Retirer des modèles' : 'Faire un modèle réutilisable', ico: 'layers', coche: v.modele, action: async () => { v.modele = !v.modele; await sauver('voyages', v); toast(v.modele ? 'Ajouté aux modèles' : 'Retiré des modèles'); router(); } },
-      cl && cl.actif && { texte: 'Archiver le client', ico: 'archive', action: async () => { await archiverClient(cl, true); toast('Client archivé'); router(); } },
+      cl && cl.actif && { texte: 'Archiver le client', ico: 'archive', action: async () => { await archiverClient(cl, true); toast('Client archivé', { annuler: async () => { await archiverClient(cl, false); router(); } }); router(); } },
       '-',
       { texte: 'Supprimer', ico: 'trash-2', danger: true, raccourci: 'Suppr', action: () => demanderSuppressionVoyage(v) },
     ],
@@ -3022,7 +3024,7 @@ function itemsClient(c) {
     items: [
       { texte: 'Ouvrir la fiche', ico: 'user', raccourci: 'Entrée', action: () => { location.hash = `#/fiche/${c.id}`; } },
       v && { texte: 'Ouvrir son voyage', ico: 'route', action: () => { location.hash = `#/voyage/${v.id}`; } },
-      { texte: 'Nouveau voyage pour ce client', ico: 'plus', action: async () => { if (!c.actif) await archiverClient(c, false); const nv = await nouveauVoyagePour(c); toast('Voyage créé'); location.hash = `#/voyage/${nv.id}`; } },
+      { texte: 'Nouveau voyage pour ce client', ico: 'plus', action: async () => { if (!c.actif) await archiverClient(c, false); const nv = await nouveauVoyagePour(c); toast('Voyage créé', { ton: 'ok' }); location.hash = `#/voyage/${nv.id}`; } },
       { texte: 'Modifier', ico: 'pencil', action: () => formulaireClient(c) },
       '-',
       { texte: 'Copier le lien de sa page', ico: 'link', action: async () => toast((await copier(lien)) ? 'Lien copié' : 'Copie impossible') },
@@ -3030,7 +3032,7 @@ function itemsClient(c) {
       cl.courriel && { texte: 'Copier son courriel', ico: 'mail', action: async () => toast((await copier(cl.courriel)) ? 'Courriel copié' : 'Copie impossible') },
       cl.courriel && { texte: 'Lui écrire', ico: 'mail', action: () => { location.href = `mailto:${cl.courriel}`; } },
       '-',
-      { texte: c.actif ? 'Archiver' : 'Ressortir', ico: c.actif ? 'archive' : 'refresh-cw', action: async () => { await archiverClient(c, c.actif); toast(c.actif ? 'Client ressorti' : 'Client archivé'); router(); } },
+      { texte: c.actif ? 'Archiver' : 'Ressortir', ico: c.actif ? 'archive' : 'refresh-cw', action: async () => { await archiverClient(c, c.actif); toast(c.actif ? 'Client ressorti' : 'Client archivé', { annuler: async () => { await archiverClient(c, c.actif); router(); } }); router(); } },
       { texte: 'Supprimer partout', ico: 'trash-2', danger: true, action: () => confirmerSuppressionClient(c, location.hash || '#/clients') },
     ],
   };
@@ -3200,6 +3202,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register(new URL('../sw.js', import.meta.url), { updateViaCache: 'none' }).then((reg) => reg.update().catch(() => {})).catch(() => {});
 }
 rouvrirALAccueil();
+// Plus d'internet : une bande en haut le dit, et que rien n'est perdu. Au retour, l'envoi reprend tout seul.
+premium.surveillerConnexion({ hors: 'Pas d’internet', detail: 'Tout reste sur cet ordi, l’envoi reprendra tout seul', quandRetour: () => { try { sync.envoyerBientot(300); } catch (_) { /* rien */ } } });
 brancherMenusStudio();
 window.addEventListener('hashchange', router);
 app.addEventListener('dragstart', (ev) => {

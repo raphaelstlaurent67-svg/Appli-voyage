@@ -979,3 +979,7 @@ a.tile:focus-visible, tr.cliquable:focus-visible { outline: 2px solid var(--ac);
 .astuces > svg { color: var(--ac); flex: none; }
 .astuces kbd { font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; border: 1px solid var(--ln2); border-bottom-width: 2px; border-radius: 5px; padding: 3px 5px; background: var(--p1); color: var(--tx); }
 .af-ligne b { margin-right: 3px; }
+
+/* Premium (css/premium.css) : la mascotte et les messages prennent les couleurs du Studio. */
+.app .mascotte { color: var(--ac); --encre: var(--tx); --doux: var(--dim); }
+.vide-bloc .mascotte { margin-bottom: 4px; }

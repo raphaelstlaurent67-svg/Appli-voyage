@@ -8,6 +8,7 @@ import { tirerPourRecharger } from './tirer.js';
 tirerPourRecharger();
 import { TOUS_PAYS, NOM_EN, sansAccents } from './noms-pays.js';
 import { icone } from './icones.js';
+import * as premium from './premium.js';
 import { ENVIES, encoder, nuits } from './code-demande.js';
 import { ideesPour, aDesIdees, traduireIdee } from './idees-pays.js';
 import * as pwa from './installer.js';
@@ -164,6 +165,7 @@ const TXT = {
     jeTeLaisse: 'Répartition du temps entre les pays : à votre choix', styleMot: 'style', aDefinir: 'À définir', flexible: 'Flexible', dureeMot: 'durée',
     mesEnvies: 'Envies', aVoirCourt: 'À ne pas manquer',
     presque: 'Votre demande est prête', presqueTxt: 'Envoyez-la-nous avec un des boutons ci-dessous. Notre équipe vous répond avec une proposition d’itinéraire.',
+    horsLigne: 'Pas de connexion', horsLigneTxt: 'Votre demande est gardée sur cet appareil. Elle partira toute seule dès le retour du réseau.',
     envoiCours: 'Envoi de votre demande', envoyee: 'Demande envoyée', envoyeeTxt: 'Merci. Nous vous répondons sous 12 heures pour convenir d’un appel et vous présenter une première proposition.', echec: 'L’envoi automatique n’a pas fonctionné. Envoyez votre demande avec un de ces boutons.',
     parCourriel: 'Envoyer par courriel', parMessage: 'Envoyer par message', copier: 'Copier la demande',
     image: 'Enregistrer le résumé en image', imageAide: 'Pratique pour le montrer aux autres voyageurs.', modifier: 'Modifier mes réponses', nouvelle: 'Faire une autre demande',
@@ -230,6 +232,7 @@ const TXT = {
     jeTeLaisse: 'Time split between countries: up to you', styleMot: 'style', aDefinir: 'To decide', flexible: 'Flexible', dureeMot: 'length',
     mesEnvies: 'Interests', aVoirCourt: 'Not to miss',
     presque: 'Your request is ready', presqueTxt: 'Send it to us with one of the buttons below. Our team will reply with an itinerary proposal.',
+    horsLigne: 'No connection', horsLigneTxt: 'Your request is saved on this device. It will be sent automatically as soon as you’re back online.',
     envoiCours: 'Sending your request', envoyee: 'Request sent', envoyeeTxt: 'Thank you. We’ll get back to you within 12 hours to set up a call and share a first proposal.', echec: 'Automatic sending did not work. Please send your request with one of these buttons.',
     parCourriel: 'Send by email', parMessage: 'Send by message', copier: 'Copy the request',
     image: 'Save the summary as an image', imageAide: 'Handy to show the other travellers.', modifier: 'Edit my answers', nouvelle: 'Start a new request',
@@ -510,8 +513,10 @@ function montrerErreur(cible, message, bloc) {
   fiche.querySelectorAll('.erreur-msg').forEach((e) => e.remove());
   fiche.querySelectorAll('.erreur').forEach((e) => e.classList.remove('erreur'));
   const el = fiche.querySelector(bloc) || fiche.querySelector(cible);
+  premium.vibrer('erreur');
   if (el) {
-    el.classList.add('erreur');
+    el.classList.add('erreur', 'secoue');
+    setTimeout(() => el.classList.remove('secoue'), 600);
     el.insertAdjacentHTML('afterend', `<p class="erreur-msg" role="alert">${esc(message)}</p>`);
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     const champ = fiche.querySelector(cible);
@@ -1171,7 +1176,9 @@ function marquerErreur(champ, message) {
   const el = fiche.querySelector(`[data-champ="${champ}"]`);
   if (!el) return toast(message);
   const c = el.closest('.champ');
-  c.classList.add('erreur');
+  premium.vibrer('erreur');
+  c.classList.add('erreur', 'secoue');
+  setTimeout(() => c.classList.remove('secoue'), 600);
   c.insertAdjacentHTML('beforeend', `<span class="erreur-msg" role="alert">${esc(message)}</span>`);
   el.focus();
   return undefined;
@@ -1239,6 +1246,12 @@ async function envoyer() {
   let etat = 'envoi';
   const suspect = envoiSuspect();
   const envoyerAuto = async () => {
+    // Pas de réseau : la demande est gardée ici et partira toute seule au retour du réseau.
+    if (navigator.onLine === false) {
+      etat = 'attente'; dessiner();
+      window.addEventListener('online', () => { etat = 'envoi'; dessiner(); envoyerAuto(); }, { once: true });
+      return;
+    }
     // 1. Directement dans l'appli de Raph (relais gratuit, chiffré avec la clé du lien).
     // Même un envoi douteux part (marqué « à vérifier ») : aucune demande n'est perdue en silence.
     let parRelais = false;
@@ -1280,8 +1293,8 @@ async function envoyer() {
     fiche.innerHTML = `
       <header class="haut">${enTete(null)}</header>
       <section class="merci ${etat}">
-        <span class="merci-ico">${etat === 'envoi' ? '<i class="roue"></i>' : icone(etat === 'ok' ? 'check' : 'send', { taille: 30, epaisseur: 2.4 })}</span>
-        ${etat === 'envoi' ? `<h1>${t().envoiCours}</h1>` : etat === 'ok' ? `<h1>${t().envoyee}</h1><p>${t().envoyeeTxt}</p>` : `<h1>${t().presque}</h1><p>${POUR ? t().echec : t().presqueTxt}</p>`}
+        <span class="merci-ico">${etat === 'envoi' ? '<i class="roue"></i>' : icone(etat === 'ok' ? 'check' : etat === 'attente' ? 'wifi-off' : 'send', { taille: 30, epaisseur: 2.4 })}</span>
+        ${etat === 'envoi' ? `<h1>${t().envoiCours}</h1>` : etat === 'attente' ? `<h1>${t().horsLigne}</h1><p>${t().horsLigneTxt}</p>` : etat === 'ok' ? `<h1>${t().envoyee}</h1><p>${t().envoyeeTxt}</p>` : `<h1>${t().presque}</h1><p>${POUR ? t().echec : t().presqueTxt}</p>`}
         ${etat === 'manuel' ? `        <div class="boutons-envoi">
           ${POUR ? `<a class="bouton" href="mailto:${encodeURIComponent(POUR)}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(texte)}">${icone('mail', { taille: 18 })} ${t().parCourriel}</a>` : ''}
           ${TEL ? `<a class="bouton ${POUR ? 'secondaire' : ''}" href="sms:${TEL}?&body=${encodeURIComponent(texte)}">${icone('message-circle', { taille: 18 })} ${t().parMessage}</a>`
@@ -1294,6 +1307,7 @@ async function envoyer() {
         <div class="merci-liens">${etat === 'envoi' || !dejaAuMaximum(d.courriel) ? `<button class="lien" id="modifier">${t().modifier}</button><button class="lien" id="nouvelle">${t().nouvelle}</button>` : ''}</div>
       </section>`;
     brancherEnTete(dessiner);
+    if (etat === 'ok' && !dessiner.fete) { dessiner.fete = true; premium.vibrer('succes'); }
     const p = fiche.querySelector('#partager');
     if (p) p.onclick = async () => { try { await navigator.share({ title: sujet, text: texte }); toast(t().merci); } catch (_) { /* annulé */ } };
     const c = fiche.querySelector('#copier');
@@ -1310,5 +1324,10 @@ async function envoyer() {
   return undefined;
 }
 
+// Vibrations dosées (légère sur les choix, moyenne pour changer d'étape) et bande « Pas de connexion ».
+premium.vibrationsAuToucher({ legers: '.style, .envie, .ajouter-envie, .idee, .mois, .jour, [data-plus], [data-moins], [data-duree]', moyens: '#suivant, #retour' });
+premium.surveillerConnexion(d.langue === 'en'
+  ? { hors: 'No connection', detail: 'Your answers are saved', retour: 'Back online' }
+  : { hors: 'Pas de connexion', detail: 'Vos réponses sont gardées', retour: 'De nouveau connecté' });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 rendre();

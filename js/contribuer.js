@@ -6,6 +6,7 @@
 import './clavier.js';
 import { icone, iconeCat } from './icones.js';
 import { lireExif } from './exif.js';
+import * as premium from './premium.js';
 
 // ---------- Textes (anglais d'abord : les contributeurs viennent de partout) ----------
 const TXT = {
@@ -105,11 +106,8 @@ const app = document.getElementById('app');
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let langue = 'en';
 const t = () => TXT[langue];
-function toast(m) {
-  const el = document.getElementById('toast');
-  el.textContent = m; el.classList.add('visible');
-  clearTimeout(toast.m); toast.m = setTimeout(() => el.classList.remove('visible'), 2600);
-}
+// Message en bas (avec coche, erreur ou « Annuler ») : voir js/premium.js.
+const toast = premium.creerToast(document.getElementById('toast'));
 // Une ville complète (comme dans le Studio) : 60 restos, 30 hébergements, 30 activités, 20 bars, 10 trajets.
 const CIBLES = [['restos', ['restos'], 60], ['hebergement', ['hebergement'], 30], ['activites', ['visites', 'experiences', 'sport'], 30], ['bars', ['nuit'], 20], ['trajets', ['trajets'], 10]];
 function progresVille(endroits) {
@@ -160,6 +158,10 @@ async function demarrer() {
     if (profil.nom) await garderReglage('profil', profil);
   }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  premium.vibrationsAuToucher();
+  premium.surveillerConnexion(langue === 'fr'
+    ? { hors: 'Pas d’internet', detail: 'Tes endroits restent sur le téléphone', retour: 'De retour en ligne' }
+    : { hors: 'No internet', detail: 'Your places stay on your phone', retour: 'Back online' });
   router();
 }
 window.addEventListener('hashchange', router);
@@ -252,7 +254,7 @@ async function pageAccueil() {
 // ---------- Envoi : un fichier avec les endroits et leurs photos ----------
 const versTexte = (blob) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
 async function envoyer(endroits) {
-  if (!endroits.length) { toast(t().rienAEnvoyer); return; }
+  if (!endroits.length) { toast(t().rienAEnvoyer, { ton: 'erreur' }); return; }
   const photos = [];
   for (const e of endroits) for (const id of e.photos || []) { const p = await lire('photos', id); if (p) photos.push({ id, data: await versTexte(p.blob) }); }
   const maintenant = new Date().toISOString();
@@ -274,7 +276,7 @@ async function envoyer(endroits) {
     a.href = URL.createObjectURL(fichier); a.download = nomFichier; a.click();
   }
   for (const e of endroits) await ecrire('endroits', { ...e, envoyeLe: maintenant });
-  toast(partage ? t().pretEnvoi : t().telecharge);
+  toast(partage ? t().pretEnvoi : t().telecharge, { ton: 'ok' });
   router();
 }
 
@@ -401,10 +403,10 @@ async function pageFormulaire(id) {
     const v = Object.fromEntries(new FormData(form));
     f.nom = v.nom.trim(); f.description = v.description.trim(); f.ville = v.ville.trim(); f.pays = v.pays.trim();
     f.complexe = f.categorie === 'trajets' && v.complexe === 'on';
-    if (!f.photos.length && !nouvelles.length) { toast(t().manquePhoto); return; }
-    if (!f.categorie) { toast(t().manqueCat); return; }
-    if (!f.nom) { toast(t().manqueNom); form.nom.focus(); return; }
-    if (!f.lat) { toast(t().manquePos); return; }
+    if (!f.photos.length && !nouvelles.length) { toast(t().manquePhoto, { ton: 'erreur' }); return; }
+    if (!f.categorie) { toast(t().manqueCat, { ton: 'erreur' }); return; }
+    if (!f.nom) { toast(t().manqueNom, { ton: 'erreur' }); form.nom.focus(); return; }
+    if (!f.lat) { toast(t().manquePos, { ton: 'erreur' }); return; }
     for (const p of nouvelles) { await ecrire('photos', { id: p.id, blob: p.blob }); f.photos.push(p.id); }
     for (const p of retirees) await effacer('photos', p);
     const maintenant = new Date().toISOString();
@@ -424,7 +426,7 @@ async function pageFormulaire(id) {
     await ecrire('endroits', f);
     await garderReglage('dernierLieu', { ville: f.ville, pays: f.pays });
     navigator.storage?.persist?.();
-    toast(t().enregistre);
+    toast(t().enregistre, { ton: 'ok' });
     location.hash = '#/';
   };
 }

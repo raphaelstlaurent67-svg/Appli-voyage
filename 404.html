@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Page introuvable</title>
+  <link rel="icon" href="/Appli-voyage/icons/icone.svg" type="image/svg+xml">
+  <style>
+    :root { --accent: #666238; --encre: #2a281c; --doux: #6b6856; --surface: #f7f4ea; color-scheme: light; }
+    * { box-sizing: border-box; margin: 0; }
+    body { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f7f4ea; color: var(--encre);
+      font: 17px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-align: center; }
+    main { max-width: 380px; display: grid; gap: 12px; justify-items: center; }
+    h1 { font: 500 30px/1.15 Georgia, 'Times New Roman', serif; letter-spacing: -.01em; }
+    p { color: var(--doux); }
+    .boutons { display: grid; gap: 10px; width: 100%; margin-top: 10px; }
+    a { display: block; padding: 14px 18px; border-radius: 999px; text-decoration: none; font-weight: 650; }
+    .principal { background: var(--encre); color: #f7f4ea; }
+    .secondaire { color: var(--encre); border: 1px solid #d8d2bc; }
+    a:active { transform: scale(.97); }
+  </style>
+  <link rel="stylesheet" href="/Appli-voyage/css/premium.css">
+</head>
+<body>
+  <main>
+    <svg class="mascotte m-cherche" viewBox="0 0 100 100" width="120" height="120" aria-hidden="true">
+    <ellipse cx="50" cy="93" rx="26" ry="3.5" class="m-ombre"/>
+    <g class="m-corps">
+      <path d="M40 30v-6a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v6" class="m-poignee"/>
+      <rect x="22" y="30" width="56" height="56" rx="14" class="m-valise"/>
+      <path d="M22 44h56" class="m-sangle"/>
+      <circle cx="68" cy="78" r="4.5" class="m-autocollant"/>
+      <rect x="27" y="74" width="12" height="7" rx="2" class="m-etiquette"/>
+      <circle cx="43" cy="56" r="3.4" class="m-oeil"/><circle cx="63" cy="56" r="3.4" class="m-oeil"/>
+      <circle cx="33" cy="66" r="3" class="m-joue"/><circle cx="67" cy="66" r="3" class="m-joue"/>
+      <path d="M48 68h8" class="m-trait"/>
+    </g>
+    <g class="m-loupe"><circle cx="80" cy="74" r="9" class="m-verre"/><path d="m86.5 80.5 7 7" class="m-trait m-epais"/></g>
+  </svg>
+    <h1>Cette page n’existe pas</h1>
+    <p>Le lien est peut-être coupé ou ancien. Vérifiez-le, ou repartez de l’accueil.</p>
+    <div class="boutons">
+      <a class="principal" href="/Appli-voyage/site/">Aller à l’accueil</a>
+      <a class="secondaire" href="/Appli-voyage/demande.html">Parler de mon voyage</a>
+    </div>
+  </main>
+</body>
+</html>

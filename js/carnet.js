@@ -13,6 +13,7 @@ import { icone, iconeCat } from './icones.js';
 import * as commun from './carnet-commun.js';
 import * as pwa from './installer.js';
 import { MARQUE } from './marque.js';
+import * as premium from './premium.js';
 
 const racine = document.getElementById('carnet');
 const feuille = document.getElementById('feuille');
@@ -52,7 +53,8 @@ function toast(message) {
   clearTimeout(toast.minuterie);
   toast.minuterie = setTimeout(() => t.classList.remove('visible'), 2800);
 }
-const vibrer = (motif = 12) => { try { navigator.vibrate?.(motif); } catch (_) { /* rien */ } };
+// Vibrations dosées (Android, et iPhone quand Safari le permet) : voir js/premium.js.
+const vibrer = (motif = 12) => premium.vibrer(Array.isArray(motif) ? 'succes' : motif <= 8 ? 'leger' : 'moyen');
 const pluriel = (n, mot, motPluriel = `${mot}s`) => `${n} ${n > 1 ? motPluriel : mot}`;
 
 // ---------- Quel voyage ? ----------
@@ -734,14 +736,18 @@ async function rafraichir(livraison = false) {
   } catch (_) { /* on garde ce qui est affiché */ }
 }
 
-function erreur(titre, texte) {
+// Le pire moment pour un client : sa page ne s'ouvre pas. On dit pourquoi et quoi faire,
+// avec « Réessayer » ; sans internet, la page se recharge toute seule au retour du réseau.
+function erreur(titre, texte, { reessayer = false, ico = 'lock' } = {}) {
   racine.innerHTML = `
     <div class="vide plein">
-      <div class="vide-lune">${icone('lock', { taille: 30, epaisseur: 1.5 })}</div>
+      <div class="vide-lune">${icone(ico, { taille: 30, epaisseur: 1.5 })}</div>
       <h2>${titre}</h2>
       <p>${texte}</p>
-      <a class="btn-doux" href="?demo${DANS_APPLI ? '&appli' : ''}">Voir un exemple</a>
+      ${reessayer ? '<button type="button" class="btn-doux" id="reessayer">Réessayer</button>' : `<a class="btn-doux" href="?demo${DANS_APPLI ? '&appli' : ''}">Voir un exemple</a>`}
     </div>`;
+  const b = racine.querySelector('#reessayer');
+  if (b) b.onclick = () => { b.innerHTML = '<i class="bt-roue" aria-hidden="true"></i>'; b.disabled = true; location.reload(); };
 }
 
 // ---------- Démarrage ----------
@@ -754,7 +760,10 @@ function erreur(titre, texte) {
     etat.donnees = await chargerDonnees();
   } catch (err) {
     if (err?.name === 'OperationError') erreur('Ce lien ne fonctionne pas', 'Ouvrez le lien complet reçu de votre conseiller.');
-    else erreur('Votre voyage arrive bientôt', 'Réessayez dans quelques minutes.');
+    else if (navigator.onLine === false) {
+      erreur('Pas de connexion', 'Votre voyage s’affichera dès que vous serez connecté.', { reessayer: true, ico: 'wifi-off' });
+      window.addEventListener('online', () => location.reload(), { once: true });
+    } else erreur('Votre voyage arrive bientôt', 'Réessayez dans quelques minutes.', { reessayer: true, ico: 'clock' });
     return;
   }
   // Démo : les soirées passées sont déjà complétées ; les choix faits à la main restent par-dessus.
@@ -766,6 +775,8 @@ function erreur(titre, texte) {
   document.title = `Votre voyage${etat.donnees.ville ? ` · ${etat.donnees.ville}` : ''}`;
   rendre();
   signalerVisite();
+  // Plus de réseau pendant la visite : on le dit, et ses choix partiront tout seuls au retour.
+  if (!DEMO) premium.surveillerConnexion({ hors: 'Pas de connexion', detail: 'Vos choix partiront au retour du réseau', retour: 'De nouveau connecté', quandRetour: () => { rafraichir(true); signalerVisite(); } });
   // Quand le client revient sur la page : on regarde s'il y a du nouveau, et on renvoie ses choix.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { rafraichir(true); signalerVisite(); } });
 })();

@@ -30,6 +30,7 @@ import * as autour from './autour.js';
 import * as styleAppli from './style-appli.js';
 import { pageCarte } from './carte-contact.js';
 import { glisserPourFermer } from './glisser-fermer.js';
+import * as premium from './premium.js';
 
 styleAppli.couleurBarre();
 
@@ -54,14 +55,19 @@ const dollars = (n) => (n ? '$'.repeat(n) : '');
 const cleVille = (pays, ville) => `${(pays || '').trim().toLowerCase()}|${(ville || '').trim().toLowerCase()}`;
 const sansAccents = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const uniques = (liste) => [...new Set(liste.filter(Boolean))];
-
-function toast(message) {
-  const t = document.getElementById('toast');
-  t.textContent = message;
-  t.classList.add('visible');
-  clearTimeout(toast.minuterie);
-  toast.minuterie = setTimeout(() => t.classList.remove('visible'), 2500);
+// Écran vide : la petite valise + ce qui se passe + quoi faire ensuite.
+// Un champ oublié tremble un peu (et devient rouge un instant).
+function secouer(el) {
+  const cible = el?.closest('.champ, label, .selecteur') || el;
+  if (!cible) return;
+  cible.classList.remove('secoue'); void cible.offsetWidth; cible.classList.add('secoue');
+  setTimeout(() => cible.classList.remove('secoue'), 600);
 }
+const ecranVide = ({ humeur = 'attend', titre, texte = '', action = '', balise = 'div' }) =>
+  `<${balise} class="vide">${premium.mascotte(humeur, 96)}<b>${titre}</b>${texte ? `<span>${texte}</span>` : ''}${action}</${balise}>`;
+
+// Message en bas : toast('…'), toast('…', { ton: 'ok' }), toast('…', { annuler: () => … }).
+const toast = premium.creerToast(document.getElementById('toast'));
 
 function enCAD(montant, devise) {
   const m = parseFloat(String(montant).replace(',', '.'));
@@ -408,19 +414,45 @@ function animerOnglet(nom) {
     const k = ONGLETS.indexOf(document.body.dataset.page);
     const cible = Math.abs(dx) > 60 ? ONGLETS[k + (dx < 0 ? 1 : -1)] : null;
     if (!cible) { app.style.transition = 'transform .2s'; app.style.transform = ''; setTimeout(() => { app.style.transition = ''; }, 220); return; }
-    try { navigator.vibrate?.(8); } catch (_) { /* rien */ }
+    premium.vibrer('moyen');
     aller(ROUTE_ONGLET[cible]);
   };
   document.addEventListener('touchend', fin, { passive: true });
   document.addEventListener('touchcancel', fin, { passive: true });
 })();
 
+// Une page qui s'ouvre glisse depuis la droite ; en revenant, depuis la gauche. Puis les listes arrivent une ligne à la fois.
+let pageAvant = null;
+let rangAvant = -1;
+function animerPage(nom) {
+  const memePage = nom === pageAvant;
+  const entreOnglets = ONGLETS.includes(nom) && ONGLETS.includes(pageAvant);
+  const recule = rang < rangAvant;
+  const premiere = pageAvant == null;
+  pageAvant = nom; rangAvant = rang;
+  if (memePage) return false;
+  if (!premiere && !entreOnglets) {
+    app.classList.remove('page-avance', 'page-recule');
+    void app.offsetWidth;
+    app.classList.add(recule ? 'page-recule' : 'page-avance');
+  }
+  return true;
+}
+app.addEventListener('animationend', (ev) => { if (ev.target === app) app.classList.remove('page-avance', 'page-recule'); });
+
 async function router() {
   noterRang();
   fermerFeuille();
   const [, page, id] = (location.hash || '#/').split('/');
   const nom = page || 'liste';
+  const nouvelle = animerPage(nom);
   animerOnglet(nom);
+  await afficherPage(page, id);
+  if (nouvelle) premium.cascade(app.querySelectorAll('#cartes > li, #carnets > li, #liste-liens > li'));
+}
+
+async function afficherPage(page, id) {
+  const nom = page || 'liste';
   document.body.dataset.page = nom;
   document.body.classList.remove('mode-selection');
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('actif', a.dataset.page === (['carnet', 'demande', 'demandes'].includes(nom) ? 'clients' : nom === 'outils' ? 'reglages' : nom)));
@@ -525,8 +557,10 @@ async function pageListe() {
     const compte = app.querySelector('#compte');
     if (compte) compte.textContent = `${l.length} endroit${l.length > 1 ? 's' : ''}`;
     ul.innerHTML = l.map(carte).join('') || (etat.endroits.length
-      ? `<li class="vide"><span class="vide-icone">${icone('search', { taille: 28 })}</span><b>Aucun résultat</b></li>`
-      : `<li class="vide"><span class="vide-icone">${icone('map-pin', { taille: 30 })}</span><b>Aucun endroit</b><a class="bouton-principal bouton-vide" href="#/ajouter">${icone('plus', { taille: 18 })} Ajouter un endroit</a></li>`);
+      ? ecranVide({ humeur: 'cherche', titre: 'Rien trouvé', texte: 'Aucun endroit ne correspond.', action: '<button type="button" class="bouton-secondaire bouton-vide" id="tout-afficher">Tout afficher</button>', balise: 'li' })
+      : ecranVide({ humeur: 'attend', titre: 'Aucun endroit pour l’instant', action: `<a class="bouton-principal bouton-vide" href="#/ajouter">${icone('plus', { taille: 18 })} Ajouter un endroit</a>`, balise: 'li' }));
+    const tout = ul.querySelector('#tout-afficher');
+    if (tout) tout.onclick = () => { etat.filtres = { ...etat.filtres, recherche: '', pays: '', ville: '', prix: '', categorie: '', type: '' }; sauverFiltres(); pageListe(); };
     afficherPhotos(ul);
   };
   remplir();
@@ -642,7 +676,7 @@ function appuiLong(racine, selecteur, quandAppui) {
       minuterie = null;
       declenche = true;
       el.classList.remove('appui');
-      if (navigator.vibrate) navigator.vibrate(15);
+      premium.vibrer('moyen');
       try { window.getSelection()?.removeAllRanges(); } catch (_) { /* rien */ }
       quandAppui(el);
     }, 480);
@@ -706,7 +740,7 @@ async function envoyerAClient(e) {
     carnets.ajouterItem(frais, e.id);
     await carnets.enregistrer(frais);
     await db.ecrireReglage('dernierClient', frais.id);
-    toast(`Prévu pour ${frais.client?.prenom || 'le client'} ✓`);
+    toast(`Prévu pour ${frais.client?.prenom || 'le client'}`, { ton: 'ok' });
   };
   if (clients.length === 1) pret(clients[0]); else choisirClient(clients, null, pret);
 }
@@ -724,6 +758,30 @@ async function supprimerEndroit(e) {
   }
 }
 
+// Supprimer avec « Annuler », comme Gmail : l'endroit disparaît tout de suite, et n'est vraiment effacé
+// qu'après 5 secondes (ou dès qu'on quitte l'appli). « Annuler » le remet exactement comme avant.
+const effacementsEnAttente = new Set();
+function supprimerAvecAnnuler(e, apres) {
+  premium.vibrer('fort');
+  etat.endroits = etat.endroits.filter((x) => x.id !== e.id);
+  let fait = false;
+  const effacer = async () => { if (fait) return; fait = true; effacementsEnAttente.delete(effacer); await supprimerEndroit(e); };
+  effacementsEnAttente.add(effacer);
+  toast(`« ${e.nom.length > 26 ? `${e.nom.slice(0, 25)}…` : e.nom} » supprimé`, {
+    annuler: () => {
+      if (fait) return;
+      fait = true; effacementsEnAttente.delete(effacer);
+      etat.endroits = etat.endroits.filter((x) => x.id !== e.id).concat(e);
+      router();
+    },
+    quandExpire: effacer,
+  });
+  if (apres) apres(true);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') for (const f of [...effacementsEnAttente]) f();
+});
+
 function menuEndroit(e, { apres } = {}) {
   const carteUrl = lienCarte(e);
   ouvrirFeuille(`
@@ -734,8 +792,7 @@ function menuEndroit(e, { apres } = {}) {
       ${ligneMenu('coeur', 'heart', e.coupDeCoeur ? 'Retirer le coup de cœur' : 'Coup de cœur')}
       ${carteUrl ? ligneMenu('carte', 'map', 'Ouvrir dans Google Maps') : ''}
       ${ligneMenu('supprimer', 'trash-2', 'Supprimer', 'ligne-danger')}
-    </ul>
-    ${confirmerHtml(`Supprimer « ${esc(e.nom)} » ?`, '', 'Supprimer')}`, async (ev) => {
+    </ul>`, async (ev) => {
     const b = ev.target.closest('[data-action]');
     if (!b) return;
     const a = b.dataset.action;
@@ -747,17 +804,14 @@ function menuEndroit(e, { apres } = {}) {
       await db.ecrire('endroits', e);
       sync.marquer(sync.cheminEndroit(e));
       fermerFeuille();
-      toast(e.coupDeCoeur ? 'Coup de cœur ✓' : 'Coup de cœur retiré');
+      const basculer = async () => {
+        e.coupDeCoeur = !e.coupDeCoeur; e.modifieLe = new Date().toISOString();
+        await db.ecrire('endroits', e); sync.marquer(sync.cheminEndroit(e)); if (apres) apres();
+      };
+      toast(e.coupDeCoeur ? 'Coup de cœur' : 'Coup de cœur retiré', e.coupDeCoeur ? { ton: 'ok' } : { annuler: basculer });
       if (apres) apres();
     } else if (a === 'carte') { fermerFeuille(); window.open(carteUrl, '_blank', 'noopener'); }
-    else if (a === 'supprimer') montrerConfirmer(b);
-    else if (a === 'non') cacherConfirmer();
-    else if (a === 'oui') {
-      await supprimerEndroit(e);
-      fermerFeuille();
-      toast('Endroit supprimé');
-      if (apres) apres(true);
-    }
+    else if (a === 'supprimer') { fermerFeuille(); supprimerAvecAnnuler(e, apres); }
   });
 }
 
@@ -837,11 +891,6 @@ async function pageFiche(id) {
       <div id="zone-client"></div>
       <p class="verifie">${e.verifieLe ? `${icone('badge-check', { taille: 16 })} Vérifié le ${esc(new Date(`${e.verifieLe}T12:00:00`).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }))}` : 'Pas de date de vérification'}</p>
       <button class="bouton-danger" id="supprimer">${icone('trash-2', { taille: 18 })} Supprimer cet endroit</button>
-      <div class="confirmer" id="confirmer" hidden>
-        <p>Supprimer « ${esc(e.nom)} » ? C'est définitif.</p>
-        <button class="bouton-danger plein" id="oui-supprimer">Oui, supprimer</button>
-        <button class="bouton-secondaire" id="non-supprimer">Annuler</button>
-      </div>
     </article>`;
 
   const galerie = app.querySelector('#galerie');
@@ -864,21 +913,14 @@ async function pageFiche(id) {
     const b = zone.querySelector('#envoyer-client');
     if (b) b.onclick = async () => {
       const restants = clients.filter((c) => !pour.includes(c));
-      const pret = async (c) => { const frais = await db.lire('carnets', c.id); carnets.ajouterItem(frais, e.id); await carnets.enregistrer(frais); await db.ecrireReglage('dernierClient', c.id); toast(`Prévu pour ${c.client?.prenom || 'le client'} ✓`); majZoneClient(); };
+      const pret = async (c) => { const frais = await db.lire('carnets', c.id); carnets.ajouterItem(frais, e.id); await carnets.enregistrer(frais); await db.ecrireReglage('dernierClient', c.id); toast(`Prévu pour ${c.client?.prenom || 'le client'}`, { ton: 'ok' }); majZoneClient(); };
       if (restants.length === 1) pret(restants[0]); else choisirClient(restants, null, pret);
     };
   };
   majZoneClient();
   app.querySelector('#menu-fiche').onclick = () => menuEndroit(e, { apres: (efface) => (efface ? revenir('#/') : pageFiche(e.id)) });
   appuiLong(app, '.galerie img', () => menuEndroit(e, { apres: (efface) => (efface ? revenir('#/') : pageFiche(e.id)) }));
-  const demander = (oui) => { app.querySelector('#supprimer').hidden = oui; app.querySelector('#confirmer').hidden = !oui; };
-  app.querySelector('#supprimer').onclick = () => demander(true);
-  app.querySelector('#non-supprimer').onclick = () => demander(false);
-  app.querySelector('#oui-supprimer').onclick = async () => {
-    await supprimerEndroit(e);
-    toast('Endroit supprimé');
-    revenir('#/');
-  };
+  app.querySelector('#supprimer').onclick = () => supprimerAvecAnnuler(e, () => revenir('#/'));
 }
 
 // ---------- Formulaire d'ajout / modification ----------
@@ -1200,7 +1242,7 @@ async function pageFormulaire(id) {
         lien.classList.remove('vient-remplir'); void lien.offsetWidth; lien.classList.add('vient-remplir');
       }
       afficherPosition();
-      if (!auto) toast(`Position prise ✓${f.precision ? ` (± ${f.precision} m)` : ''}`);
+      if (!auto) toast(`Position prise${f.precision ? ` (± ${f.precision} m)` : ''}`, { ton: 'ok' });
       proposerAutour(f.lat, f.lng, f.precision);
     };
     const rate = (err) => {
@@ -1210,7 +1252,7 @@ async function pageFormulaire(id) {
         ? 'Localisation refusée : Réglages > Confidentialité > Service de localisation > Safari.'
         : 'Position introuvable pour le moment.';
       texte.textContent = msg;
-      if (!auto) toast(err.code === 1 ? 'Position refusée' : 'Pas de position, réessaie');
+      if (!auto) toast(err.code === 1 ? 'Position refusée : autorise-la dans Réglages > Safari' : 'Pas de position, réessaie', { ton: 'erreur' });
     };
     // D'abord le GPS précis ; s'il est trop long (à l'intérieur), une position approximative.
     navigator.geolocation.getCurrentPosition(reussi, (err) => {
@@ -1312,10 +1354,10 @@ async function pageFormulaire(id) {
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    if (!f.categorie) { toast('Choisis une catégorie'); choisirCategorie(f, majCategorie); return; }
-    if (!champ('nom').value.trim()) { toast("Écris le nom de l'endroit"); champ('nom').focus(); return; }
+    if (!f.categorie) { toast('Choisis une catégorie', { ton: 'erreur' }); choisirCategorie(f, majCategorie); return; }
+    if (!champ('nom').value.trim()) { toast("Écris le nom de l'endroit", { ton: 'erreur' }); secouer(champ('nom')); champ('nom').focus(); return; }
     const pourClient = clients.length && champ('pourClient').checked ? clientChoisi : null;
-    if (clients.length && champ('pourClient').checked && !pourClient) { toast('Choisis le client'); ouvrirChoixClient(); return; }
+    if (clients.length && champ('pourClient').checked && !pourClient) { toast('Choisis le client', { ton: 'erreur' }); ouvrirChoixClient(); return; }
     // Les photos prises ici : le téléphone propose de les enregistrer dans la pellicule (une touche).
     if (f.aPellicule.length) {
       const aGarder = f.aPellicule;
@@ -1323,48 +1365,57 @@ async function pageFormulaire(id) {
       try { navigator.share({ files: aGarder }).catch(() => {}); } catch (_) { /* pas possible sur cet appareil */ }
     }
     const bouton = form.querySelector('[type=submit]');
-    bouton.disabled = true;
+    toast.cacher(); // un vieux message d'erreur ne reste pas affiché pendant l'enregistrement
+    premium.occupe(bouton);
+    try {
 
-    for (const n of ['nom', 'adresse', 'telephone', 'lienMaps', 'description', 'montant', 'notes', 'verifieLe']) f[n] = champ(n).value.trim();
-    f.montant = f.montant.replace(',', '.');
-    f.coupDeCoeur = champ('coupDeCoeur').checked;
-    form.querySelectorAll('[data-contact]').forEach((i) => { f.contacts[i.dataset.contact] = i.value.trim(); });
-    for (const k of Object.keys(f.contacts)) if (!f.contacts[k]) delete f.contacts[k];
-    if (f.categorie !== 'trajets') { delete f.depart; delete f.arrivee; delete f.duree; }
+      for (const n of ['nom', 'adresse', 'telephone', 'lienMaps', 'description', 'montant', 'notes', 'verifieLe']) f[n] = champ(n).value.trim();
+      f.montant = f.montant.replace(',', '.');
+      f.coupDeCoeur = champ('coupDeCoeur').checked;
+      form.querySelectorAll('[data-contact]').forEach((i) => { f.contacts[i.dataset.contact] = i.value.trim(); });
+      for (const k of Object.keys(f.contacts)) if (!f.contacts[k]) delete f.contacts[k];
+      if (f.categorie !== 'trajets') { delete f.depart; delete f.arrivee; delete f.duree; }
 
-    for (const p of f.nouvellesPhotos) { await db.ecrire('photos', { id: p.cle, blob: p.blob }); f.photos.push(p.cle); }
-    for (const p of f.photosRetirees) await db.effacer('photos', p);
+      for (const p of f.nouvellesPhotos) { await db.ecrire('photos', { id: p.cle, blob: p.blob }); f.photos.push(p.cle); }
+      for (const p of f.photosRetirees) await db.effacer('photos', p);
 
-    const { nouvellesPhotos, photosRetirees, aPellicule, ...endroit } = f;
-    const maintenant = new Date().toISOString();
-    endroit.creeLe = endroit.creeLe || maintenant;
-    endroit.modifieLe = maintenant;
-    await db.ecrire('endroits', endroit);
-    etat.endroits = etat.endroits.filter((x) => x.id !== endroit.id).concat(endroit);
-    // Part tout seul vers le Studio (ou dès que le téléphone retrouve internet).
-    sync.marquer(sync.cheminEndroit(endroit), nouvellesPhotos.map((p) => sync.cheminPhoto(p.cle)), photosRetirees.map(sync.cheminPhoto));
-    await db.ecrireReglage('dernierLieu', { pays: endroit.pays, ville: endroit.ville, devise: endroit.devise });
-    db.demanderStockagePersistant();
-    let envoyeAuClient = false;
-    // Changé de client, ou décoché : on le retire de l'ancien (s'il n'est pas déjà parti chez lui).
-    if (clientDepart && clientDepart.id !== pourClient?.id) {
-      const c = await db.lire('carnets', clientDepart.id);
-      c.items = c.items.filter((i) => i.endroitId !== endroit.id || estEnvoye(i));
-      await carnets.enregistrer(c);
+      const { nouvellesPhotos, photosRetirees, aPellicule, ...endroit } = f;
+      const maintenant = new Date().toISOString();
+      endroit.creeLe = endroit.creeLe || maintenant;
+      endroit.modifieLe = maintenant;
+      await db.ecrire('endroits', endroit);
+      etat.endroits = etat.endroits.filter((x) => x.id !== endroit.id).concat(endroit);
+      // Part tout seul vers le Studio (ou dès que le téléphone retrouve internet).
+      sync.marquer(sync.cheminEndroit(endroit), nouvellesPhotos.map((p) => sync.cheminPhoto(p.cle)), photosRetirees.map(sync.cheminPhoto));
+      await db.ecrireReglage('dernierLieu', { pays: endroit.pays, ville: endroit.ville, devise: endroit.devise });
+      db.demanderStockagePersistant();
+      let envoyeAuClient = false;
+      // Changé de client, ou décoché : on le retire de l'ancien (s'il n'est pas déjà parti chez lui).
+      if (clientDepart && clientDepart.id !== pourClient?.id) {
+        const c = await db.lire('carnets', clientDepart.id);
+        c.items = c.items.filter((i) => i.endroitId !== endroit.id || estEnvoye(i));
+        await carnets.enregistrer(c);
+      }
+      if (pourClient) {
+        const c = await db.lire('carnets', pourClient.id);
+        const dans = c.items.some((i) => i.endroitId === endroit.id);
+        const item = carnets.ajouterItem(c, endroit.id, champ('motClient').value.trim());
+        if (dans) item.mot = champ('motClient').value.trim();
+        envoyeAuClient = !dans;
+        await carnets.enregistrer(c);
+        await db.ecrireReglage('dernierClient', c.id);
+      }
+      // Un endroit déjà dans le carnet d'un client : son carnet se met à jour (photos, textes).
+      for (const c of await db.tous('carnets')) if (c.id !== pourClient?.id && c.items.some((i) => i.endroitId === endroit.id)) carnets.publierBientot(c.id);
+      // Le bouton se transforme en coche, puis on revient : on sait que c'est fait.
+      await premium.fini(bouton, { garder: true });
+      toast(envoyeAuClient ? `Enregistré, prévu pour ${pourClient.client?.prenom || 'le client'}` : existant ? 'Modifications enregistrées' : 'Endroit ajouté', { ton: 'ok' });
+      revenir(existant ? `#/endroit/${endroit.id}` : '#/');
+    } catch (err) {
+      // Pire moment : l'enregistrement échoue. Le formulaire reste rempli, on dit quoi faire.
+      premium.rendre(bouton);
+      toast(/quota|space/i.test(err?.message || '') ? 'Téléphone plein : libère de l’espace et réessaie' : 'Pas enregistré : réessaie', { ton: 'erreur' });
     }
-    if (pourClient) {
-      const c = await db.lire('carnets', pourClient.id);
-      const dans = c.items.some((i) => i.endroitId === endroit.id);
-      const item = carnets.ajouterItem(c, endroit.id, champ('motClient').value.trim());
-      if (dans) item.mot = champ('motClient').value.trim();
-      envoyeAuClient = !dans;
-      await carnets.enregistrer(c);
-      await db.ecrireReglage('dernierClient', c.id);
-    }
-    // Un endroit déjà dans le carnet d'un client : son carnet se met à jour (photos, textes).
-    for (const c of await db.tous('carnets')) if (c.id !== pourClient?.id && c.items.some((i) => i.endroitId === endroit.id)) carnets.publierBientot(c.id);
-    toast(envoyeAuClient ? `Enregistré, prévu pour ${pourClient.client?.prenom || 'le client'}` : existant ? 'Modifications enregistrées' : 'Endroit ajouté');
-    revenir(existant ? `#/endroit/${endroit.id}` : '#/');
   });
 
   majCategorie();
@@ -1465,7 +1516,7 @@ async function pageClients(onglet = 'clients') {
       <button type="button" class="bouton-secondaire" id="sel-annuler">Annuler</button>
       <button type="button" class="bouton-danger plein" id="sel-supprimer" disabled>${icone('trash-2', { taille: 18 })} <span>Supprimer</span></button>
     </div>`
-    : `<div class="vide">${`<span class="vide-icone">${icone('users', { taille: 28 })}</span>`}<b>Aucun client</b><button type="button" class="bouton-principal bouton-vide" id="nouveau-vide">${icone('plus', { taille: 18 })} Nouveau client</button></div>`;
+    : ecranVide({ humeur: 'attend', titre: 'Aucun client pour l’instant', action: `<button type="button" class="bouton-principal bouton-vide" id="nouveau-vide">${icone('plus', { taille: 18 })} Nouveau client</button>` });
 
   const nouveauClient = async () => {
     const dernier = await db.lireReglage('dernierLieu', {});
@@ -1543,9 +1594,14 @@ async function pageClients(onglet = 'clients') {
       if (!b) return;
       const act = b.dataset.action;
       if (act === 'ouvrir') { fermerFeuille(); aller(`#/carnet/${c.id}`); }
-      else if (act === 'lien') { const url = carnets.lien(c); try { await navigator.clipboard.writeText(url); toast('Lien copié'); } catch (_) { window.prompt('Copie ce lien :', url); } fermerFeuille(); }
+      else if (act === 'lien') { const url = carnets.lien(c); try { await navigator.clipboard.writeText(url); toast('Lien copié', { ton: 'ok' }); } catch (_) { window.prompt('Copie ce lien :', url); } fermerFeuille(); }
       else if (act === 'reperage') { await db.ecrireReglage('carnetActif', c.id); fermerFeuille(); toast(`${c.client?.prenom || 'Client'} en repérage`); pageClients(); }
-      else if (act === 'fini') { c.actif = !c.actif; c.modifieLe = new Date().toISOString(); await db.ecrire('carnets', c); sync.marquer(sync.cheminCarnet(c.id)); fermerFeuille(); toast(c.actif ? 'Client ressorti' : 'Client archivé'); pageClients(); }
+      else if (act === 'fini') {
+        const basculer = async () => { c.actif = !c.actif; c.modifieLe = new Date().toISOString(); await db.ecrire('carnets', c); sync.marquer(sync.cheminCarnet(c.id)); };
+        await basculer(); fermerFeuille();
+        toast(c.actif ? 'Client ressorti' : 'Client archivé', { annuler: async () => { await basculer(); pageClients(); } });
+        pageClients();
+      }
       else if (act === 'selection') { fermerFeuille(); entrerSelection(c.id); }
       else if (act === 'supprimer') montrerConfirmer(b);
       else if (act === 'non') cacherConfirmer();
@@ -1616,7 +1672,7 @@ async function ongletDemandes(zone, liens) {
           ${icone('chevron-right', { taille: 18 })}
         </a></li>`; }).join('')}
     </ul>`
-    : `<div class="vide"><span class="vide-icone">${icone('inbox', { taille: 28 })}</span><b>Aucune demande</b><button type="button" class="bouton-principal bouton-vide" id="nouveau-vide">${icone('plus', { taille: 18 })} Nouveau lien</button></div>`;
+    : ecranVide({ humeur: 'attend', titre: 'Aucune demande pour l’instant', action: `<button type="button" class="bouton-principal bouton-vide" id="nouveau-vide">${icone('plus', { taille: 18 })} Nouveau lien</button>` });
   const nouveau = () => feuilleNouveauLien(() => pageClients('demandes'));
   app.querySelector('#nouveau').onclick = nouveau;
   const vide = zone.querySelector('#nouveau-vide');
@@ -1642,14 +1698,14 @@ async function ongletDemandes(zone, liens) {
       else if (b.dataset.action === 'fiche') { fermerFeuille(); aller(`#/carnet/${l.carnetId}`); }
       else if (b.dataset.action === 'client') {
         let d = null;
-        try { d = await decoder(l.code); } catch (_) { toast('Demande illisible'); return; }
+        try { d = await decoder(l.code); } catch (_) { toast('Demande illisible', { ton: 'erreur' }); return; }
         const c = await clientDepuisDemande(l, d);
-        fermerFeuille(); toast('Client ajouté (aussi dans le Studio)'); aller(`#/carnet/${c.id}`);
+        fermerFeuille(); toast('Client ajouté (aussi dans le Studio)', { ton: 'ok' }); aller(`#/carnet/${c.id}`);
       } else if (b.dataset.action === 'recopier') {
         const courriel = await db.lireReglage('courrielFiche', '');
         const tel = await db.lireReglage('telFiche', '');
         const url = liensDemande.urlLien(location.href, l, { pour: courriel, tel });
-        try { await navigator.clipboard.writeText(url); toast('Lien copié'); } catch (_) { window.prompt('Copie ce lien :', url); }
+        try { await navigator.clipboard.writeText(url); toast('Lien copié', { ton: 'ok' }); } catch (_) { window.prompt('Copie ce lien :', url); }
         fermerFeuille();
       } else if (b.dataset.action === 'effacer') montrerConfirmer(b);
       else if (b.dataset.action === 'non') cacherConfirmer();
@@ -1678,17 +1734,17 @@ function feuilleNouveauLien(apres) {
     const tel = await db.lireReglage('telFiche', '');
     if (b.dataset.action === 'public') {
       const url = new URL('demande.html', location.href).href;
-      try { await navigator.clipboard.writeText(url); toast('Lien public copié'); } catch (_) { window.prompt('Copie ce lien :', url); }
+      try { await navigator.clipboard.writeText(url); toast('Lien public copié', { ton: 'ok' }); } catch (_) { window.prompt('Copie ce lien :', url); }
       return;
     }
     // Le lien est préparé tout de suite : le téléphone permet de copier seulement juste après le toucher.
     const { lien, url } = liensDemande.preparerLien(location.href, { client: feuille.querySelector('#fiche-nom').value, pour: courriel, tel });
     if (b.dataset.action === 'copier') {
-      try { await navigator.clipboard.writeText(url); toast(`Lien copié${lien.client ? ` pour ${lien.client}` : ''}`); } catch (_) { window.prompt('Copie ce lien :', url); }
+      try { await navigator.clipboard.writeText(url); toast(`Lien copié${lien.client ? ` pour ${lien.client}` : ''}`, { ton: 'ok' }); } catch (_) { window.prompt('Copie ce lien :', url); }
     } else {
       try {
         if (navigator.share) await navigator.share({ title: 'Votre voyage sur mesure', url });
-        else { await navigator.clipboard.writeText(url); toast('Lien copié'); }
+        else { await navigator.clipboard.writeText(url); toast('Lien copié', { ton: 'ok' }); }
       } catch (_) { return; /* annulé : le lien n'est pas gardé */ }
     }
     await liensDemande.garderLien(lien);
@@ -1743,8 +1799,8 @@ async function pageDemande(lienId) {
       const texte = messageRappelFiche({ nom: lien.client, url, signe: (await db.lireReglage('nomFiche', '')) || undefined });
       try {
         if (navigator.share) await navigator.share({ text: texte });
-        else { await navigator.clipboard.writeText(texte); toast('Rappel copié'); }
-      } catch (err) { if (err?.name === 'AbortError') return; try { await navigator.clipboard.writeText(texte); toast('Rappel copié'); } catch (_) { return; } }
+        else { await navigator.clipboard.writeText(texte); toast('Rappel copié', { ton: 'ok' }); }
+      } catch (err) { if (err?.name === 'AbortError') return; try { await navigator.clipboard.writeText(texte); toast('Rappel copié', { ton: 'ok' }); } catch (_) { return; } }
       lien.relanceLe = new Date().toISOString(); await liensDemande.garderLien(lien);
     };
     return;
@@ -1821,7 +1877,7 @@ async function pageDemande(lienId) {
   if (b) b.onclick = async () => {
     b.disabled = true;
     const c = await clientDepuisDemande(lien, d);
-    toast(`${c.client.prenom || 'Client'} ajouté ✓`);
+    toast(`${c.client.prenom || 'Client'} ajouté`, { ton: 'ok' });
     aller(`#/carnet/${c.id}`);
   };
 }
@@ -1949,14 +2005,14 @@ async function pageCarnet(id, sous) {
   };
   // Copier : seulement son lien, rien d'autre.
   app.querySelector('#copier-lien').onclick = async () => {
-    try { await navigator.clipboard.writeText(lienClient); toast('Son lien est copié'); }
+    try { await navigator.clipboard.writeText(lienClient); toast('Son lien est copié', { ton: 'ok' }); }
     catch (_) { window.prompt('Copie son lien :', lienClient); }
   };
   // Envoyer : ouvre Messages, WhatsApp… avec seulement son lien.
   app.querySelector('#envoyer-lien').onclick = async () => {
     try {
       if (navigator.share) await navigator.share({ title: `Ton voyage${c.ville ? ` à ${c.ville}` : ''}`, url: lienClient });
-      else { await navigator.clipboard.writeText(lienClient); toast('Son lien est copié'); }
+      else { await navigator.clipboard.writeText(lienClient); toast('Son lien est copié', { ton: 'ok' }); }
     } catch (_) { /* annulé */ }
   };
   const rafraichir = app.querySelector('#rafraichir-choix');
@@ -2014,14 +2070,19 @@ async function pageCarnet(id, sous) {
       valeurs: proposes.map((e) => e.id),
       etiquette: (x) => { const e = parId.get(x); return [e.nom, e.ville].filter(Boolean).join(', '); },
       placeholder: 'Chercher un endroit',
-      quandChoisi: async (x) => { carnets.ajouterItem(c, x); await sauver(); toast('Ajouté à sa file'); recharger(); },
+      quandChoisi: async (x) => { carnets.ajouterItem(c, x); await sauver(); toast('Ajouté à sa file', { ton: 'ok' }); recharger(); },
     });
   };
 
   // Déjà envoyé : on peut encore retirer ou changer le conseil (sa page se met à jour).
   const deja = app.querySelector('#deja-livre');
   deja?.querySelectorAll('[data-retirer]').forEach((b) => {
-    b.onclick = async () => { c.items = c.items.filter((x) => x.id !== b.dataset.retirer); await sauver(); toast('Retiré de sa page'); recharger(); };
+    b.onclick = async () => {
+      const avant = c.items.slice();
+      c.items = c.items.filter((x) => x.id !== b.dataset.retirer); await sauver();
+      toast('Retiré de sa page', { annuler: async () => { c.items = avant; await sauver(); recharger(); } });
+      recharger();
+    };
   });
   deja?.querySelectorAll('[data-mot]').forEach((b) => {
     b.onclick = async () => {
@@ -2105,7 +2166,7 @@ async function pageVilles() {
             </div>
             <textarea rows="2" placeholder="Notes privées" data-champ="notes">${esc(info.notes)}</textarea>
           </div>`;
-      }).join('') || `<p class="vide"><span class="vide-icone">${icone('building-2', { taille: 28 })}</span><b>Aucune ville</b></p>`}
+      }).join('') || ecranVide({ humeur: 'attend', titre: 'Aucune ville pour l’instant' })}
     </div>`;
 
   app.querySelectorAll('[data-ville]').forEach((bloc) => {
@@ -2117,7 +2178,7 @@ async function pageVilles() {
       await db.ecrire('villes', v);
       etat.villes = etat.villes.filter((x) => x.id !== v.id).concat(v);
       sync.marquer(sync.cheminVille(v.id));
-      toast('Enregistré');
+      toast('Enregistré', { ton: 'ok' });
     };
     const jours = bloc.querySelector('[data-champ=joursRecommandes]');
     const lireJours = () => { const n = parseFloat(jours.value.replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : null; };
@@ -2130,7 +2191,7 @@ async function pageVilles() {
 
 // ---------- En voyage : phrases, présentation, conversion, carte ----------
 function parler(texte, voix) {
-  if (!('speechSynthesis' in window)) { toast('Lecture non disponible sur cet appareil'); return; }
+  if (!('speechSynthesis' in window)) { toast('Lecture non disponible sur cet appareil', { ton: 'erreur' }); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(texte);
   u.lang = voix;
@@ -2255,7 +2316,7 @@ async function pageOutil(id) {
         <li><b>Recevoir un essai</b><button type="button" class="bouton-principal" id="essai-alerte">${icone('bell', { taille: 18 })} Envoyer un essai</button></li>
       </ol>`;
     zone.querySelector('#copier-sujet').onclick = async () => {
-      try { await navigator.clipboard.writeText(ALERTE); toast('Copié'); } catch (_) { toast('Copie impossible'); }
+      try { await navigator.clipboard.writeText(ALERTE); toast('Copié', { ton: 'ok' }); } catch (_) { toast('Copie impossible', { ton: 'erreur' }); }
     };
     zone.querySelector('#essai-alerte').onclick = async () => {
       const q = new URLSearchParams({ title: 'Nouvelle demande de voyage', tags: 'airplane', priority: 'high', click: new URL('./#/demandes', location.href).href });
@@ -2263,8 +2324,8 @@ async function pageOutil(id) {
         const r = await fetch(`https://ntfy.sh/${ALERTE}?${q}`, { method: 'POST', body: 'Essai · tout fonctionne' });
         if (!r.ok) throw new Error();
         await db.ecrireReglage('alerteActive', true);
-        toast('Essai envoyé');
-      } catch (_) { toast('Pas de connexion'); }
+        toast('Essai envoyé', { ton: 'ok' });
+      } catch (_) { toast('Pas de connexion', { ton: 'erreur' }); }
     };
   } else if (id === 'carte') {
     await pageCarte(zone, { toast });
@@ -2331,6 +2392,11 @@ async function pageReglages() {
         <input type="checkbox" id="pellicule" ${(await db.lireReglage('pellicule', true)) ? 'checked' : ''}>
         <i aria-hidden="true"></i>
       </label>
+      <label class="interrupteur">
+        <span><b>Vibrations</b></span>
+        <input type="checkbox" id="vibrations" ${localStorage.getItem('av-vibrations') === 'non' ? '' : 'checked'}>
+        <i aria-hidden="true"></i>
+      </label>
     </section>
 
     <section class="section" id="section-envoi">
@@ -2382,6 +2448,10 @@ async function pageReglages() {
   if (boutonInstaller) boutonInstaller.onclick = async () => { if (!(await pwa.installer())) app.querySelector('#aide-installer').hidden = false; };
 
   app.querySelector('#pellicule').onchange = (ev) => db.ecrireReglage('pellicule', ev.target.checked);
+  app.querySelector('#vibrations').onchange = (ev) => {
+    try { localStorage.setItem('av-vibrations', ev.target.checked ? 'oui' : 'non'); } catch (_) { /* rien */ }
+    if (ev.target.checked) premium.vibrer('moyen');
+  };
   app.querySelector('#pays-actuel').onchange = async (ev) => {
     etat.region = { continent: '', pays: ev.target.value };
     await db.ecrireReglage('region', etat.region);
@@ -2407,7 +2477,7 @@ async function pageReglages() {
       if (!t.ok) { msg.textContent = t.message; return; }
       await sync.enregistrerConfig(t.depot, app.querySelector('#jeton').value);
       sync.envoyerBientot(200);
-      toast('Nouvelle clé enregistrée');
+      toast('Nouvelle clé enregistrée', { ton: 'ok' });
       pageReglages();
     };
     app.querySelector('#envoyer-maintenant').onclick = async (ev) => {
@@ -2417,7 +2487,7 @@ async function pageReglages() {
       await sync.toutMarquer();
       const e = await sync.envoyer();
       b.disabled = false;
-      toast(e.erreur ? 'La synchronisation a échoué' : e.horsLigne ? 'Pas d\'internet : ça partira plus tard' : 'Tout est à jour');
+      toast(e.erreur ? 'L’envoi a échoué : réessaie dans un instant' : e.horsLigne ? 'Pas d\'internet : ça partira plus tard' : 'Tout est à jour', { ton: e.erreur ? 'erreur' : e.horsLigne ? '' : 'ok' });
     };
     app.querySelector('#debrancher').onclick = async () => { await sync.oublierConfig(); toast('Envoi automatique débranché'); pageReglages(); };
   } else {
@@ -2433,7 +2503,7 @@ async function pageReglages() {
       await sync.recevoir(['endroits', 'villes', 'photos', 'carnets', 'carnets-choix', 'liens']).catch(() => {});
       await charger();
       await sync.toutMarquer();
-      toast('Branché : tes endroits partent vers le Studio');
+      toast('Branché : tes endroits partent vers le Studio', { ton: 'ok' });
       pageReglages();
     };
   }
@@ -2453,7 +2523,7 @@ async function pageReglages() {
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }
     await db.ecrireReglage('derniereSauvegarde', new Date().toISOString());
-    toast('Copie de sauvegarde créée');
+    toast('Copie de sauvegarde créée', { ton: 'ok' });
     pageReglages();
   };
 
@@ -2466,7 +2536,7 @@ async function pageReglages() {
       toast(`${n} endroit${n > 1 ? 's' : ''} restauré${n > 1 ? 's' : ''}`);
       pageReglages();
     } catch (err) {
-      toast(err.message || 'Ce fichier ne peut pas être lu.');
+      toast(err.message || 'Ce fichier ne peut pas être lu.', { ton: 'erreur' });
     }
   };
 
@@ -2517,7 +2587,13 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- Démarrage ----------
+// Vibrations dosées : légère sur les choix, moyenne sur les onglets (voir js/premium.js).
+premium.vibrationsAuToucher({ legers: '.ligne, .onglet-cat, .tuile-style' });
+// Plus d'internet : on le dit tout de suite, et que rien n'est perdu. Au retour, tout repart tout seul.
+premium.surveillerConnexion({ hors: 'Pas d’internet', detail: 'Tout reste sur le téléphone', retour: 'De retour en ligne', quandRetour: () => demarrerEnvoi() });
 document.querySelectorAll('[data-ico]').forEach((el) => { el.innerHTML = icone(el.dataset.ico, { taille: +(el.dataset.taille || 24), epaisseur: 1.8 }); });
+// Barre du bas : l'onglet où l'on est montre son icône pleine, les autres restent en traits fins.
+document.querySelectorAll('.nav [data-ico]').forEach((el) => { el.insertAdjacentHTML('beforeend', icone(`${el.dataset.ico}-plein`, { taille: 24, epaisseur: 1.8, classe: 'ico-plein' })); });
 rouvrirALAccueil({ garder: ['ajouter', 'modifier', 'voyage'] });
 window.addEventListener('hashchange', router);
 // Le bouton + ouvre d'abord le choix de catégorie par-dessus la page.
@@ -2532,7 +2608,11 @@ document.querySelector('.bouton-ajouter').addEventListener('click', (ev) => {
 });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !feuille.hidden) fermerFeuille(); });
 charger().then(router).then(demarrerEnvoi).catch((err) => {
-  app.innerHTML = `<p class="vide">Erreur au démarrage : ${esc(err.message)}</p>`;
+  // Le pire moment : l'appli ne s'ouvre pas. On dit quoi faire, et rien n'est perdu (tout reste sur le téléphone).
+  app.innerHTML = ecranVide({ humeur: 'oups', titre: 'L’appli n’a pas pu s’ouvrir',
+    texte: `Tes endroits sont toujours sur le téléphone. Réessaie ; si ça bloque encore, ferme l’appli et rouvre-la.<br><small class="petit">${esc(err.message)}</small>`,
+    action: '<button type="button" class="bouton-principal bouton-vide" id="reessayer">Réessayer</button>' });
+  app.querySelector('#reessayer').onclick = () => location.reload();
 });
 
 // La version installée (le numéro de la copie gardée sur le téléphone), affichée dans Réglages.
