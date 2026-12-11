@@ -1,0 +1,98 @@
+/* Les petits détails « premium », partagés par toutes les applis. Va avec js/premium.js.
+   Chaque appli garde ses couleurs : on lit --accent, --encre, --surface… quand ils existent. */
+
+/* ---------- 2. Mouvement : tout ce qu'on touche réagit ---------- */
+:where(button, .bouton, .bouton-principal, .bouton-secondaire, .bouton-danger, .btn, .rond, .tuile, .puce, .ligne, .carte, .carnet-ligne, .ligne-demande, a.bouton-vide) {
+  transition: transform .16s cubic-bezier(.3, 1.4, .5, 1), background-color .15s, border-color .15s, color .15s, box-shadow .15s, opacity .15s;
+}
+:where(button, .bouton, .bouton-principal, .bouton-secondaire, .bouton-danger, .btn, .rond, .tuile, .puce, a.bouton-vide):not(:disabled):active { transform: scale(.96); }
+:where(.ligne, .carte, .carnet-ligne, .ligne-demande):active { transform: scale(.985); }
+
+/* Le bouton qui travaille, puis se transforme en coche */
+.bt-occupe, .bt-fini { pointer-events: none; }
+.bt-occupe:disabled, .bt-fini:disabled { opacity: 1 !important; }
+.bt-roue {
+  width: 20px; height: 20px; border-radius: 50%; display: inline-block;
+  border: 2.5px solid currentColor; border-right-color: transparent; animation: bt-tourne .7s linear infinite;
+}
+@keyframes bt-tourne { to { transform: rotate(360deg); } }
+.bt-fini { animation: bt-saute .45s cubic-bezier(.3, 1.6, .5, 1); }
+.bt-coche path { stroke-dasharray: 26; stroke-dashoffset: 26; animation: bt-trace .38s .05s ease-out forwards; }
+@keyframes bt-trace { to { stroke-dashoffset: 0; } }
+@keyframes bt-saute { 0% { transform: scale(.92); } 60% { transform: scale(1.04); } 100% { transform: none; } }
+
+/* Les listes arrivent une ligne à la fois */
+.cascade { animation: cascade .38s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes cascade { from { opacity: 0; transform: translateY(10px); } }
+
+/* Une page qui s'ouvre glisse depuis la droite (comme sur iPhone), et revient depuis la gauche */
+.page-avance { animation: page-avance .3s cubic-bezier(.2, .8, .2, 1); }
+.page-recule { animation: page-recule .3s cubic-bezier(.2, .8, .2, 1); }
+@keyframes page-avance { from { opacity: 0; transform: translateX(28px); } }
+@keyframes page-recule { from { opacity: 0; transform: translateX(-28px); } }
+
+/* ---------- 1. Le message en bas : avec coche, erreur ou « Annuler » ---------- */
+#toast { display: flex; align-items: center; gap: 10px; overflow: hidden; }
+#toast.visible { animation: toast-saute .4s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes toast-saute { from { transform: translate(-50%, 24px) scale(.92); } }
+#toast .toast-coche path { stroke-dasharray: 26; stroke-dashoffset: 26; animation: bt-trace .35s .12s ease-out forwards; }
+#toast.erreur { background: var(--danger, #c4321c); color: #fff; }
+#toast.avec-action { pointer-events: auto; padding-right: 8px; }
+.toast-annuler {
+  margin-left: 6px; padding: 8px 12px; border-radius: 8px; border: 0; cursor: pointer; font: inherit; font-weight: 750;
+  background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; letter-spacing: .01em;
+}
+.toast-barre {
+  position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; transform-origin: left;
+  background: color-mix(in srgb, currentColor 45%, transparent); animation: toast-vide linear forwards;
+}
+@keyframes toast-vide { to { transform: scaleX(0); } }
+
+/* ---------- 7. Plus d'internet : une bande en haut ---------- */
+.bande-reseau {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 10px); z-index: 9000;
+  display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px);
+  padding: 9px 14px; border-radius: 999px; font-size: 13.5px; line-height: 1.25;
+  background: #2b2b2e; color: #fff; box-shadow: 0 6px 22px rgba(0, 0, 0, .22);
+  transform: translate(-50%, -140%); transition: transform .35s cubic-bezier(.3, 1.3, .5, 1);
+}
+.bande-reseau.visible { transform: translate(-50%, 0); }
+.bande-reseau.en-ligne { background: #1f7a44; }
+.bande-reseau small { opacity: .8; font-weight: 500; }
+.bande-reseau svg { flex: none; }
+
+/* ---------- 6. La mascotte ---------- */
+.mascotte { display: block; margin: 0 auto 8px; overflow: visible; color: var(--accent, #f0532f); }
+.mascotte .m-valise { fill: color-mix(in srgb, currentColor 16%, var(--surface, #fff)); stroke: currentColor; stroke-width: 3; }
+.mascotte .m-poignee, .mascotte .m-sangle { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.mascotte .m-sangle { opacity: .35; }
+.mascotte .m-oeil { fill: var(--encre, #1d1d1f); }
+.mascotte .m-trait { fill: none; stroke: var(--encre, #1d1d1f); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.mascotte .m-epais { stroke-width: 4; }
+.mascotte .m-bouche { fill: var(--encre, #1d1d1f); }
+.mascotte .m-joue { fill: currentColor; opacity: .28; }
+.mascotte .m-autocollant { fill: currentColor; opacity: .55; }
+.mascotte .m-etiquette { fill: none; stroke: currentColor; stroke-width: 2; opacity: .55; }
+.mascotte .m-ombre { fill: var(--encre, #000); opacity: .08; }
+.mascotte .m-verre { fill: color-mix(in srgb, var(--surface, #fff) 70%, transparent); stroke: var(--encre, #1d1d1f); stroke-width: 3; }
+.mascotte .m-zzz text { font: 700 12px/1 system-ui, sans-serif; fill: var(--doux, #888); }
+.mascotte .m-confettis path { stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+.mascotte .m-corps { transform-origin: 50% 90%; animation: m-flotte 3.2s ease-in-out infinite; }
+.mascotte .m-oeil { transform-box: fill-box; transform-origin: center; animation: m-cligne 4.6s infinite; }
+.m-cherche .m-loupe { transform-origin: 80px 74px; animation: m-loupe 2.4s ease-in-out infinite; }
+.m-dort .m-corps { animation-duration: 4.5s; }
+.m-dort .m-zzz text { animation: m-zzz 2.6s ease-in-out infinite; }
+.m-dort .m-zzz text + text { animation-delay: .5s; }
+.m-fete .m-corps { animation: m-saute .9s cubic-bezier(.3, 1.6, .5, 1) 2; }
+.m-fete .m-confettis { animation: m-zzz 1.4s ease-out 2; }
+.m-oups .m-corps { animation: m-penche 2.8s ease-in-out infinite; }
+@keyframes m-flotte { 50% { transform: translateY(-3px); } }
+@keyframes m-cligne { 0%, 92%, 100% { transform: none; } 95% { transform: scaleY(.1); } }
+@keyframes m-loupe { 50% { transform: translate(-6px, -3px) rotate(-8deg); } }
+@keyframes m-zzz { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
+@keyframes m-saute { 40% { transform: translateY(-10px) rotate(-3deg); } 70% { transform: translateY(0) scaleY(.94); } }
+@keyframes m-penche { 50% { transform: rotate(-4deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cascade, .page-avance, .page-recule, #toast.visible, .bt-fini, .mascotte *, .bande-reseau { animation: none !important; transition: none !important; }
+}

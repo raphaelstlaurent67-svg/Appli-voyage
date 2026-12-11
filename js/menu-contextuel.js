@@ -5,6 +5,7 @@
 // Maj + clic droit garde le menu habituel du navigateur (copier, inspecter…).
 
 import { icone } from './icones.js';
+import { vibrer } from './premium.js';
 
 let ouvert = null; // { el, avant, fermer }
 
@@ -170,7 +171,7 @@ export function brancherMenu(racine, selecteur, fabrique, { toucher = true } = {
     clearTimeout(minuterie);
     minuterie = setTimeout(() => {
       minuterie = null;
-      if (ouvrirPour(t[0], t[1], depart.x, depart.y, ev.target)) { declenche = true; if (navigator.vibrate) navigator.vibrate(12); try { window.getSelection()?.removeAllRanges(); } catch (_) { /* rien */ } }
+      if (ouvrirPour(t[0], t[1], depart.x, depart.y, ev.target)) { declenche = true; vibrer('moyen'); try { window.getSelection()?.removeAllRanges(); } catch (_) { /* rien */ } }
     }, 480);
   }, { passive: true });
   const annuler = () => { clearTimeout(minuterie); minuterie = null; };
