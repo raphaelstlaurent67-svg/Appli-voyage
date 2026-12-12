@@ -152,9 +152,10 @@ h1, h2, h3, h4, p { margin: 0; }
 /* ---------- Une trouvaille ---------- */
 .option {
   border-radius: var(--rayon); background: var(--p1); border: 1px solid var(--ln); overflow: hidden; cursor: pointer;
-  animation: monte 0.55s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(min(var(--i, 0), 10) * 60ms);
-  transition: transform 0.25s ease, border-color 0.25s ease;
+  animation: monte 0.55s cubic-bezier(.2, .7, .2, 1) backwards; animation-delay: calc(min(var(--i, 0), 10) * 60ms);
+  transition: transform 0.25s cubic-bezier(.3, 1.4, .5, 1), border-color 0.25s ease;
 }
+.option:active { transform: scale(.98); transition-duration: .1s; }
 @media (hover: hover) { .option:hover { transform: translateY(-3px); border-color: var(--ln2); } }
 @keyframes monte { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .option-photo { position: relative; aspect-ratio: 4 / 3; background: var(--p2); }
@@ -428,8 +429,36 @@ html.dans-appli #carnet { padding-bottom: 24px; }
   flex: 1; border: 0; border-radius: 0; background: none; padding: 10px 6px; font-size: 15px; font-weight: 600; color: var(--dim2);
   border-bottom: 1px solid var(--ln2);
 }
-.onglets button.on { background: none; color: var(--tx); border-bottom: 2px solid var(--or); }
+.onglets button.on { background: none; color: var(--tx); border-bottom-color: var(--ln2); }
 @media (min-width: 720px) { .onglets button { flex: 0 0 auto; padding: 10px 22px; } }
+.onglets button { transition: color .25s ease; }
+/* Le trait doré glisse sous l'onglet choisi */
+.onglets { position: relative; }
+.onglets-trait {
+  position: absolute; left: 0; bottom: 10px; height: 2px; border-radius: 2px; background: var(--or); pointer-events: none;
+  transition: transform .38s cubic-bezier(.3, 1.25, .45, 1), width .38s cubic-bezier(.3, 1.25, .45, 1);
+}
+/* Le contenu arrive du côté de l'onglet choisi */
+#contenu.de-droite { animation: deDroite .34s cubic-bezier(.2, .8, .2, 1); }
+#contenu.de-gauche { animation: deGauche .34s cubic-bezier(.2, .8, .2, 1); }
+#carnet { overflow-x: clip; }
+
+/* Entrée de la page : la couverture, puis le titre, la destination, les chiffres et le reste, l'un après l'autre */
+#carnet.entree .couv-haut { animation: entre-fondu .6s ease both; }
+#carnet.entree .couv-bas > * { animation: entre-monte .8s cubic-bezier(.2, .75, .2, 1) both; }
+#carnet.entree .couv-bas > :nth-child(1) { animation-delay: .08s; }
+#carnet.entree .couv-bas > :nth-child(2) { animation-delay: .2s; }
+#carnet.entree .couv-bas > :nth-child(3) { animation-delay: .3s; }
+#carnet.entree .etat { animation: entre-monte .7s .38s cubic-bezier(.2, .75, .2, 1) both; }
+#carnet.entree .onglets { animation: entre-fondu .6s .5s ease both; }
+#carnet.entree #contenu { animation: entre-monte .7s .55s cubic-bezier(.2, .75, .2, 1) both; }
+@keyframes entre-monte { from { opacity: 0; transform: translateY(18px); } }
+@keyframes entre-fondu { from { opacity: 0; } }
+
+/* En-tête : rien ne passe sur 2 lignes */
+.marque, .direct { white-space: nowrap; }
+.direct { flex: none; }
+@media (max-width: 440px) { body:has(.retour-apercu) .marque { display: none; } body:has(.retour-apercu) .couv-haut { justify-content: flex-end; } }
 
 .soir-date span { background: none; padding: 0; color: var(--or); }
 .choix-tete h2, .vide h2 { font-family: var(--serif); font-weight: 500; letter-spacing: 0; }

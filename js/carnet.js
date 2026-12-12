@@ -283,6 +283,7 @@ function rendre() {
       <button role="tab" data-onglet="soirees" class="${etat.onglet === 'soirees' ? 'on' : ''}">Sélections</button>
       <button role="tab" data-onglet="choix" class="${etat.onglet === 'choix' ? 'on' : ''}">Mes choix</button>
       <button role="tab" data-onglet="message" class="${etat.onglet === 'message' ? 'on' : ''}">Message</button>
+      <i class="onglets-trait" aria-hidden="true"></i>
     </nav>
 
     <div id="contenu">${contenuOnglet(liste)}</div>
@@ -300,7 +301,74 @@ function rendre() {
   afficherPhotos(racine);
   brancher();
   demarrerRebours(prochaine);
+  placerTrait(false);
+  // La première fois : la page entre en douceur et le nombre d'endroits monte jusqu'au vrai chiffre.
+  if (!dejaEntre) {
+    dejaEntre = true;
+    if (!premium.reduit()) {
+      racine.classList.add('entree');
+      setTimeout(() => racine.classList.remove('entree'), 1400);
+      compterJusqua(racine.querySelector('.etat-compte b'), d.items.length);
+    }
+  }
 }
+let dejaEntre = false;
+function compterJusqua(el, n) {
+  if (!el || n < 2) return;
+  const debut = performance.now(); const duree = Math.min(1100, 450 + n * 25);
+  const pas = (t) => {
+    const k = Math.min(1, (t - debut) / duree);
+    el.textContent = Math.round(n * (1 - (1 - k) ** 3));
+    if (k < 1 && el.isConnected) requestAnimationFrame(pas);
+  };
+  el.textContent = '0';
+  setTimeout(() => requestAnimationFrame(pas), 250);
+}
+// Le trait doré sous l'onglet choisi glisse d'un onglet à l'autre.
+function placerTrait(anime = true) {
+  const nav = racine.querySelector('.onglets');
+  const trait = nav?.querySelector('.onglets-trait');
+  const on = nav?.querySelector('button.on');
+  if (!trait || !on) return;
+  trait.style.transition = anime ? '' : 'none';
+  trait.style.width = `${on.offsetWidth}px`;
+  trait.style.transform = `translateX(${on.offsetLeft}px)`;
+}
+window.addEventListener('resize', () => placerTrait(false));
+const ONGLETS_CARNET = ['soirees', 'choix', 'message'];
+function changerOnglet(nom) {
+  if (!ONGLETS_CARNET.includes(nom) || etat.onglet === nom) return;
+  const avance = ONGLETS_CARNET.indexOf(nom) > ONGLETS_CARNET.indexOf(etat.onglet);
+  etat.onglet = nom;
+  racine.querySelectorAll('[data-onglet]').forEach((x) => x.classList.toggle('on', x.dataset.onglet === nom));
+  placerTrait();
+  vibrer(6);
+  redessinerContenu();
+  const zone = racine.querySelector('#contenu');
+  zone.classList.remove('fondu', 'de-droite', 'de-gauche'); void zone.offsetWidth; zone.classList.add(avance ? 'de-droite' : 'de-gauche');
+  // Si on était loin plus bas, on remonte doucement jusqu'aux onglets.
+  const nav = racine.querySelector('.onglets');
+  if (nav && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ behavior: premium.reduit() ? 'auto' : 'smooth', block: 'start' });
+}
+// Glisser le doigt à gauche ou à droite sur le contenu change d'onglet.
+(function glisserOnglets() {
+  let x0 = null; let y0 = null; let t0 = 0;
+  const defile = (el) => { for (let n = el; n && n !== racine; n = n.parentElement) { if (n.scrollWidth > n.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; } return false; };
+  document.addEventListener('touchstart', (ev) => {
+    x0 = null;
+    const zone = racine.querySelector('#contenu');
+    if (ev.touches.length !== 1 || !zone?.contains(ev.target) || !feuille.hidden || (parcours.zone && !parcours.zone.hidden) || ev.target.closest('textarea, input') || defile(ev.target)) return;
+    x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; t0 = ev.timeStamp;
+  }, { passive: true });
+  document.addEventListener('touchend', (ev) => {
+    if (x0 == null) return;
+    const dx = ev.changedTouches[0].clientX - x0; const dy = ev.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6 || ev.timeStamp - t0 > 700) return;
+    const k = ONGLETS_CARNET.indexOf(etat.onglet) + (dx < 0 ? 1 : -1);
+    changerOnglet(ONGLETS_CARNET[k]);
+  }, { passive: true });
+})();
 
 const contenuOnglet = (liste) => (etat.onglet === 'choix' ? pageResume(liste) : etat.onglet === 'message' ? pageMessage() : pageSoirees(liste));
 
@@ -688,14 +756,7 @@ function brancherMessage() {
 
 function brancher() {
   racine.querySelectorAll('[data-onglet]').forEach((b) => {
-    b.onclick = () => {
-      if (etat.onglet === b.dataset.onglet) return;
-      etat.onglet = b.dataset.onglet;
-      racine.querySelectorAll('[data-onglet]').forEach((x) => x.classList.toggle('on', x === b));
-      redessinerContenu();
-      const zone = racine.querySelector('#contenu');
-      zone.classList.remove('fondu'); void zone.offsetWidth; zone.classList.add('fondu');
-    };
+    b.onclick = () => changerOnglet(b.dataset.onglet);
   });
   brancherMessage();
   const inst = racine.querySelector('#bouton-installer');

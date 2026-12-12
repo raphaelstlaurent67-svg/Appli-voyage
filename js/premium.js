@@ -2,7 +2,7 @@
 // 1. Toujours savoir ce qui vient de se passer (message + Annuler).  2. Du mouvement.  3. Des vibrations dosées.
 // 6. Une petite mascotte pour les écrans vides.  7. Des pires moments soignés (plus d'internet).
 
-const reduit = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const reduit = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- 3. Vibrations ----------
 // Android : navigator.vibrate. iPhone (Safari 17.4 à iOS 26.4) : le petit « clic » d'un interrupteur

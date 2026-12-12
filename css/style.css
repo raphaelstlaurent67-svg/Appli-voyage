@@ -415,23 +415,36 @@ summary small { font-weight: 500; font-size: .85rem; color: var(--doux); letter-
 @keyframes apparait { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .feuille-panneau, .feuille-fond { animation: none; } .carte-image img { transition: none; } }
 
-.tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tuiles { --c: var(--doux); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* Tuiles centrées : icône dans une pastille de couleur, nom, puis quelques exemples. */
 .tuile {
-  --c: var(--doux);
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 104px; padding: 14px;
-  border-radius: var(--rayon-petit); border: 1px solid var(--bordure-forte); cursor: pointer; text-align: left;
-  background: var(--surface); color: var(--encre); transition: border-color .15s, box-shadow .15s;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 128px; padding: 16px 10px;
+  border-radius: var(--rayon); border: 1px solid var(--bordure); cursor: pointer; text-align: center;
+  background: var(--surface); color: var(--encre); box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+  transition: border-color .15s, box-shadow .15s, transform .15s cubic-bezier(.3, 1.4, .5, 1), background .15s;
 }
-.tuile:hover { border-color: var(--encre); }
+.tuile:hover { border-color: var(--bordure-forte); }
+.tuile:active { transform: scale(.96); }
 .tuile-icone {
-  width: 42px; height: 42px; border-radius: 10px; margin-bottom: 8px; display: flex; align-items: center; justify-content: center;
-  background: color-mix(in srgb, var(--c) 12%, var(--surface-2)); color: color-mix(in srgb, var(--c) 80%, var(--encre));
+  width: 48px; height: 48px; border-radius: 50%; margin-bottom: 6px; display: flex; align-items: center; justify-content: center; flex: none;
+  background: color-mix(in srgb, var(--c) 13%, var(--surface)); color: color-mix(in srgb, var(--c) 85%, var(--encre));
+  transition: transform .2s cubic-bezier(.3, 1.6, .5, 1);
 }
-.tuile-nom { font-weight: 700; font-size: 1rem; line-height: 1.2; display: flex; align-items: center; gap: 4px; }
-.tuile-sous { font-size: .78rem; color: var(--doux); line-height: 1.3; }
-.tuile.choisie { border-color: var(--encre); box-shadow: 0 0 0 1px var(--encre); background: var(--surface-2); }
-.tuiles-petites .tuile { min-height: 58px; justify-content: center; }
+.tuile:active .tuile-icone { transform: scale(1.08); }
+.tuile-nom { font-weight: 700; font-size: .92rem; line-height: 1.2; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.tuile-sous { font-size: .72rem; color: var(--doux); line-height: 1.35; text-wrap: balance; }
+.tuile-sous > span { white-space: nowrap; }
+.tuile.choisie { border-color: var(--c); box-shadow: 0 0 0 1.5px var(--c); background: color-mix(in srgb, var(--c) 6%, var(--surface)); }
+.tuiles-petites .tuile { min-height: 58px; padding: 12px 10px; }
+.tuiles-petites .tuile-nom { font-weight: 650; }
 .tuile-autre { border-style: dashed; }
+/* Les tuiles arrivent l'une après l'autre quand l'écran s'ouvre. */
+.feuille-panneau .tuile { animation: tuile-entre .32s cubic-bezier(.2, .8, .2, 1) both; }
+.feuille-panneau .tuile:nth-child(2) { animation-delay: 25ms; } .feuille-panneau .tuile:nth-child(3) { animation-delay: 50ms; }
+.feuille-panneau .tuile:nth-child(4) { animation-delay: 75ms; } .feuille-panneau .tuile:nth-child(5) { animation-delay: 100ms; }
+.feuille-panneau .tuile:nth-child(6) { animation-delay: 125ms; } .feuille-panneau .tuile:nth-child(n+7) { animation-delay: 150ms; }
+@keyframes tuile-entre { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .feuille-panneau .tuile { animation: none; } }
 .tuile-autre .tuile-nom { color: var(--doux); }
 .autre-saisie { display: flex; gap: 8px; margin-top: 12px; }
 .autre-saisie input { flex: 1; min-width: 0; min-height: 50px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--bordure-forte); background: var(--surface); }
@@ -747,6 +760,11 @@ body[data-page="demande"] { padding-bottom: 24px; }
 :root[data-theme="dark"] .etat-lien.client { background: rgba(52, 211, 153, .12); color: #6ee7a8; }
 #menu-confirmer { padding: 0 20px 20px; gap: 10px; }
 .confirmer p { display: grid; gap: 2px; }
+/* Confirmation seule dans une feuille (supprimer un client) */
+.confirmer-seul { align-items: stretch; text-align: center; padding: 6px 4px 4px; gap: 10px; }
+.confirmer-seul p { gap: 6px; margin-bottom: 6px; }
+.confirmer-seul p b { font-size: 1.1rem; }
+.confirmer-ico { align-self: center; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, var(--surface)); animation: nav-pop .4s cubic-bezier(.3, 1.6, .5, 1); }
 .confirmer p span { font-weight: 500; color: var(--doux); font-size: .92rem; }
 .liste-sobre { margin: 4px 0 0; }
 a.ligne { text-decoration: none; color: inherit; }
@@ -856,13 +874,24 @@ body[data-page="outils"] { padding-bottom: 24px; }
 .etapes-alerte b { font-size: .92rem; }
 .sujet-alerte { font-size: .85rem; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); word-break: break-all; user-select: all; -webkit-user-select: all; }
 
-/* Glisser d'un onglet à l'autre */
-#app.glisse-tenu { transition: none; will-change: transform; }
-#app.glisse-gauche { animation: ongletGauche .28s cubic-bezier(.2, .8, .2, 1); }
-#app.glisse-droite { animation: ongletDroite .28s cubic-bezier(.2, .8, .2, 1); }
-@keyframes ongletGauche { from { opacity: .4; transform: translateX(40px); } to { opacity: 1; transform: none; } }
-@keyframes ongletDroite { from { opacity: .4; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { #app.glisse-gauche, #app.glisse-droite { animation: none; } }
+/* Glisser d'un onglet à l'autre (comme Snapchat) : la page d'à côté est une copie figée posée à côté */
+.fantome-page {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1; max-width: 720px; margin: 0 auto; padding-inline: 20px;
+  pointer-events: none; will-change: transform; background: var(--fond);
+}
+.fantome-vide { bottom: 0; padding-top: calc(24px + env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 14px; }
+.fantome-vide h1 { font-size: 1.6rem; margin: 0 0 6px; }
+.fantome-vide i { display: block; height: 76px; border-radius: var(--rayon); background: var(--surface-2); animation: lueur-vide 1.2s ease-in-out infinite alternate; }
+@keyframes lueur-vide { to { opacity: .55; } }
+/* La pastille qui glisse sous l'onglet choisi */
+.nav-pastille {
+  position: absolute; top: 7px; left: 0; width: 64px; height: 32px; border-radius: 999px; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 13%, transparent); opacity: 0;
+  transition: transform .42s cubic-bezier(.3, 1.35, .45, 1), opacity .2s;
+}
+.nav a { position: relative; z-index: 1; }
+.nav a > span:first-child { display: grid; place-items: center; height: 32px; }
+@media (prefers-reduced-motion: reduce) { .nav-pastille { transition: none; } }
 html { overflow-x: clip; }
 
 /* « Tu es ici ? » */
