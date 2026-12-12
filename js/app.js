@@ -9,14 +9,14 @@ tirerPourRecharger(async () => {
   await router();
   window.scrollTo(0, y);
 });
-import { TAXONOMIE, TAUX_PAR_DEFAUT, DEVISE_DU_PAYS, CONTACTS, CONTACTS_RARES, NOMS_DEVISES, DEVISES_FAVORITES, sousTypes } from './taxonomie.js';
+import { TAXONOMIE, typeAJour, TAUX_PAR_DEFAUT, DEVISE_DU_PAYS, CONTACTS, CONTACTS_RARES, NOMS_DEVISES, DEVISES_FAVORITES, sousTypes } from './taxonomie.js';
 import { trierFr } from './lieux.js';
 import { CONTINENTS, VILLES_MONDE, paysDuContinent } from './monde.js';
 import * as sync from './sync.js';
 import * as pwa from './installer.js';
 import { rouvrirALAccueil } from './accueil.js';
 import * as db from './db.js';
-import { icone, iconeCat } from './icones.js';
+import { icone, iconeCat, iconeType } from './icones.js';
 import * as carnets from './carnets.js';
 import { dateLongue, formatHeure, choixRetenus, GROUPES_CHOIX, estEnvoye } from './carnet-commun.js';
 import * as aVenir from './a-venir.js';
@@ -109,7 +109,7 @@ function lienCarte(e) {
 // Les anciennes fiches gardaient le lien Google Maps avec les autres contacts.
 function migrer(e) {
   if (e.contacts?.googleMaps && !e.lienMaps) { e.lienMaps = e.contacts.googleMaps; delete e.contacts.googleMaps; }
-  return e;
+  return typeAJour(e);
 }
 
 async function urlPhoto(id) {
@@ -237,6 +237,12 @@ const enteteFeuille = (titre, retour) => `
     <button type="button" class="rond" data-fermer aria-label="Fermer">${icone('x')}</button>
   </div>`;
 
+// Petite ligne d'exemples sous le nom d'une tuile : 3 au maximum, jamais coupée.
+const exemples = (liste) => {
+  const l = liste.slice(0, 3);
+  return l.length ? `<span class="tuile-sous">${l.map((x, k) => `<span>${esc(x)}${k < l.length - 1 ? ' ·' : ''}</span>`).join(' ')}</span>` : '';
+};
+
 // Choix catégorie > type > sous-type, un écran à la fois.
 function choisirCategorie(f, quandFini) {
   let cat = f.categorie;
@@ -249,6 +255,7 @@ function choisirCategorie(f, quandFini) {
         <button type="button" class="tuile ${k === f.categorie ? 'choisie' : ''}" style="--c:${c.couleur}" data-cat="${k}">
           <span class="tuile-icone">${iconeCat(k, { taille: 24 })}</span>
           <span class="tuile-nom">${esc(c.nom)}</span>
+          ${exemples(Object.keys(c.types))}
         </button>`).join('')}
     </div>`, clic);
 
@@ -259,7 +266,9 @@ function choisirCategorie(f, quandFini) {
       <div class="tuiles" style="--c:${c.couleur}">
         ${Object.keys(c.types).map((t) => [t, sousTypes(cat, t, f.pays)]).map(([t, sous]) => `
           <button type="button" class="tuile ${cat === f.categorie && t === f.type ? 'choisie' : ''}" data-type="${esc(t)}">
+            <span class="tuile-icone">${iconeType(t, { taille: 24 })}</span>
             <span class="tuile-nom">${esc(t)}</span>
+            ${exemples(sous)}
           </button>`).join('')}
       </div>`, clic);
   };
@@ -343,6 +352,7 @@ async function charger() {
   try {
     const f = JSON.parse(localStorage.getItem('filtres') || 'null');
     if (f) etat.filtres = { ...etat.filtres, ...f, recherche: '' };
+    typeAJour(etat.filtres);
   } catch (_) { /* pas grave */ }
 }
 
@@ -376,45 +386,147 @@ document.addEventListener('click', (ev) => {
 // Les onglets principaux, dans l'ordre : on glisse de l'un à l'autre (gauche / droite).
 const ONGLETS = ['liste', 'clients', 'demandes', 'reglages'];
 const ROUTE_ONGLET = { liste: '#/', clients: '#/clients', demandes: '#/demandes', reglages: '#/reglages' };
-let ongletAvant = null;
-function animerOnglet(nom) {
-  const a = ONGLETS.indexOf(ongletAvant);
-  const b = ONGLETS.indexOf(nom);
-  ongletAvant = b >= 0 ? nom : null;
-  app.classList.remove('glisse-gauche', 'glisse-droite', 'glisse-tenu');
-  app.style.transform = '';
-  if (a < 0 || b < 0 || a === b) return;
-  void app.offsetWidth;
-  app.classList.add(b > a ? 'glisse-gauche' : 'glisse-droite');
+// ---------- Passer d'un onglet à l'autre, comme Snapchat ----------
+// Les deux pages glissent ensemble, collées l'une à l'autre. Au doigt, la page suit le pouce
+// et on voit déjà la page d'à côté arriver ; un petit coup rapide suffit pour changer.
+const TITRES_ONGLETS = { liste: 'Explorer', clients: 'Clients', demandes: 'Demandes', reglages: 'Réglages' };
+const NAV_ONGLET = { liste: 0, clients: 1, demandes: 1, reglages: 2 };
+const COURBE_ONGLET = 'cubic-bezier(.22, .9, .24, 1)';
+const instantanes = new Map(); // la dernière image de chaque onglet, pour la montrer pendant un glissement
+let fantome = null; // la copie de page qui glisse à côté de la vraie
+let doigtAFini = false; // le pouce a déjà fait glisser la nouvelle page : pas de 2e animation
+const mouvementReduit = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Une copie figée d'une page (on ne peut pas la toucher), posée par-dessus, à la même place.
+function copierPage(source, y) {
+  const el = source.cloneNode(true);
+  el.removeAttribute('id');
+  el.className = 'fantome-page';
+  el.setAttribute('aria-hidden', 'true');
+  el.inert = true;
+  el.style.transform = '';
+  el.style.top = `${-y}px`;
+  // Les en-têtes collés en haut restent en haut dans la copie aussi.
+  if (source === app) {
+    [...app.children].forEach((enfant, k) => {
+      if (getComputedStyle(enfant).position !== 'sticky') return;
+      const decale = enfant.getBoundingClientRect().top - (enfant.offsetTop - window.scrollY);
+      if (Math.abs(decale) > 1) { el.children[k].style.transform = `translateY(${decale}px)`; el.children[k].style.zIndex = '3'; }
+    });
+  }
+  return el;
 }
+function pageDAttente(nom) {
+  const el = document.createElement('main');
+  el.className = 'fantome-page fantome-vide';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<h1>${esc(TITRES_ONGLETS[nom] || '')}</h1><i></i><i></i><i></i><i></i>`;
+  return el;
+}
+function retirerFantome() {
+  if (fantome) fantome.remove();
+  fantome = null;
+}
+function garderInstantane() {
+  const nom = document.body.dataset.page;
+  if (ONGLETS.includes(nom)) instantanes.set(nom, app.cloneNode(true));
+}
+// La pastille sous les onglets du bas : elle glisse vers l'onglet choisi.
+function placerPastille(position, { anime = true } = {}) {
+  const nav = document.querySelector('.nav');
+  let p = nav?.querySelector('.nav-pastille');
+  if (!nav) return;
+  if (!p) { p = document.createElement('i'); p.className = 'nav-pastille'; p.setAttribute('aria-hidden', 'true'); nav.prepend(p); }
+  const liens = [...nav.querySelectorAll('a')];
+  if (position == null || !liens.length) { p.style.opacity = '0'; return; }
+  const k = Math.max(0, Math.min(liens.length - 1, position));
+  const bas = Math.floor(k); const haut = Math.ceil(k); const t = k - bas;
+  const centre = (l) => l.offsetLeft + l.offsetWidth / 2;
+  const x = centre(liens[bas]) + (centre(liens[haut]) - centre(liens[bas])) * t;
+  p.style.transition = anime ? '' : 'none';
+  p.style.opacity = '1';
+  p.style.transform = `translateX(${x - p.offsetWidth / 2}px)`;
+}
+window.addEventListener('resize', () => placerPastille(NAV_ONGLET[document.body.dataset.page], { anime: false }));
+
+// Toucher un onglet : l'ancienne page part d'un côté, la nouvelle arrive de l'autre.
+function glisserVers(sortant, avance) {
+  const w = window.innerWidth;
+  const d = avance ? 1 : -1;
+  const options = { duration: 360, easing: COURBE_ONGLET };
+  sortant.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-d * w}px)` }], options).finished
+    .then(() => sortant.remove(), () => sortant.remove());
+  app.animate([{ transform: `translateX(${d * w}px)` }, { transform: 'translateX(0)' }], options);
+}
+
 (function glisserEntreOnglets() {
-  let x0 = null; let y0 = null; let sens = null;
+  let x0 = null; let y0 = null; let sens = null; let voisin = null; let largeur = 0;
+  let suivi = []; // les derniers mouvements du doigt, pour sentir un petit coup rapide
   const bloque = (cible) => cible.closest('input, textarea, select, .onglets-cats, .galerie, .puces-langues, .defile, .av-jours, #feuille, .pas-glisser');
+  const position = (el, x) => { el.style.transform = `translateX(${x}px)`; };
+  const animer = (el, vers, duree) => {
+    const depuis = el.style.transform || 'translateX(0)';
+    el.style.transform = `translateX(${vers}px)`;
+    return el.animate([{ transform: depuis }, { transform: `translateX(${vers}px)` }], { duration: duree, easing: COURBE_ONGLET }).finished.catch(() => {});
+  };
   document.addEventListener('touchstart', (ev) => {
     x0 = null;
-    if (ev.touches.length !== 1 || !ONGLETS.includes(document.body.dataset.page) || !feuille.hidden || bloque(ev.target)) return;
-    x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; sens = null;
+    if (fantome || ev.touches.length !== 1 || !ONGLETS.includes(document.body.dataset.page) || !feuille.hidden || bloque(ev.target)) return;
+    x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; sens = null; voisin = null;
+    largeur = window.innerWidth;
+    suivi = [{ x: x0, t: ev.timeStamp }];
   }, { passive: true });
   document.addEventListener('touchmove', (ev) => {
     if (x0 == null) return;
     const dx = ev.touches[0].clientX - x0; const dy = ev.touches[0].clientY - y0;
-    if (!sens && (Math.abs(dx) > 12 || Math.abs(dy) > 12)) sens = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'x' : 'y';
+    if (!sens && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) sens = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+    if (sens !== 'x') return;
+    suivi.push({ x: ev.touches[0].clientX, t: ev.timeStamp });
+    if (suivi.length > 6) suivi.shift();
+    const k = ONGLETS.indexOf(document.body.dataset.page);
+    const cible = ONGLETS[k + (dx < 0 ? 1 : -1)] || null;
+    // On change de côté : on montre l'autre page voisine.
+    if (cible !== voisin) {
+      retirerFantome();
+      voisin = cible;
+      if (cible) {
+        fantome = instantanes.has(cible) ? copierPage(instantanes.get(cible), 0) : pageDAttente(cible);
+        document.body.appendChild(fantome);
+      }
+    }
+    // Au bout (pas de page de ce côté), la page résiste comme un élastique.
+    const x = cible ? dx : dx / (1 + Math.abs(dx) / 60) ;
+    position(app, x);
+    if (fantome) position(fantome, x + (dx < 0 ? largeur : -largeur));
+    if (cible) placerPastille(NAV_ONGLET[ONGLETS[k]] + (NAV_ONGLET[cible] - NAV_ONGLET[ONGLETS[k]]) * Math.min(1, Math.abs(dx) / largeur), { anime: false });
+  }, { passive: true });
+  const fin = async (ev) => {
+    if (x0 == null) return;
+    const xFin = ev.changedTouches?.[0]?.clientX ?? x0;
+    const dx = xFin - x0;
+    x0 = null;
     if (sens !== 'x') return;
     const k = ONGLETS.indexOf(document.body.dataset.page);
-    const bout = (dx > 0 && k === 0) || (dx < 0 && k === ONGLETS.length - 1);
-    app.classList.add('glisse-tenu');
-    app.style.transform = `translateX(${dx * (bout ? 0.12 : 0.35)}px)`;
-  }, { passive: true });
-  const fin = (ev) => {
-    if (x0 == null) return;
-    const dx = (ev.changedTouches?.[0]?.clientX ?? x0) - x0;
-    x0 = null;
-    app.classList.remove('glisse-tenu');
-    if (sens !== 'x') { app.style.transform = ''; return; }
-    const k = ONGLETS.indexOf(document.body.dataset.page);
-    const cible = Math.abs(dx) > 60 ? ONGLETS[k + (dx < 0 ? 1 : -1)] : null;
-    if (!cible) { app.style.transition = 'transform .2s'; app.style.transform = ''; setTimeout(() => { app.style.transition = ''; }, 220); return; }
-    premium.vibrer('moyen');
+    const premier = suivi[0];
+    const vitesse = premier && ev.timeStamp > premier.t ? (xFin - premier.x) / (ev.timeStamp - premier.t) : 0; // px par ms
+    const cible = voisin;
+    const passe = cible && (Math.abs(dx) > largeur * 0.33 || (Math.abs(vitesse) > 0.35 && Math.sign(vitesse) === Math.sign(dx)));
+    if (!passe) {
+      // On revient en place.
+      placerPastille(NAV_ONGLET[ONGLETS[k]]);
+      const f = fantome;
+      await Promise.all([animer(app, 0, 260), f ? animer(f, dx < 0 ? largeur : -largeur, 260) : null]);
+      app.style.transform = '';
+      if (f === fantome) retirerFantome();
+      return;
+    }
+    // La nouvelle page finit d'arriver, à la vitesse du pouce.
+    const reste = largeur - Math.abs(dx);
+    const duree = Math.max(160, Math.min(320, Math.abs(vitesse) > 0.1 ? reste / Math.abs(vitesse) * 1.6 : 300));
+    premium.vibrer('leger');
+    placerPastille(NAV_ONGLET[cible]);
+    await Promise.all([animer(app, dx < 0 ? -largeur : largeur, duree), animer(fantome, 0, duree)]);
+    doigtAFini = true;
     aller(ROUTE_ONGLET[cible]);
   };
   document.addEventListener('touchend', fin, { passive: true });
@@ -445,10 +557,28 @@ async function router() {
   fermerFeuille();
   const [, page, id] = (location.hash || '#/').split('/');
   const nom = page || 'liste';
+  const de = document.body.dataset.page;
+  const entreOnglets = ONGLETS.includes(nom) && ONGLETS.includes(de) && nom !== de;
+  garderInstantane();
+  // Onglet touché : on garde une image de la page qu'on quitte, pour la faire glisser.
+  let sortant = null;
+  if (entreOnglets && !doigtAFini && !mouvementReduit()) {
+    sortant = copierPage(app, window.scrollY);
+    document.body.appendChild(sortant);
+  }
   const nouvelle = animerPage(nom);
-  animerOnglet(nom);
   await afficherPage(page, id);
-  if (nouvelle) premium.cascade(app.querySelectorAll('#cartes > li, #carnets > li, #liste-liens > li'));
+  placerPastille(NAV_ONGLET[nom], { anime: de != null });
+  if (doigtAFini) {
+    // Le pouce a déjà amené la page : la vraie remplace l'image, sans bouger.
+    app.style.transform = '';
+    retirerFantome();
+    doigtAFini = false;
+  } else if (sortant) {
+    glisserVers(sortant, ONGLETS.indexOf(nom) > ONGLETS.indexOf(de));
+  }
+  if (nouvelle && !entreOnglets) premium.cascade(app.querySelectorAll('#cartes > li, #carnets > li, #liste-liens > li'));
+  if (nouvelle && nom === 'carnet') premium.cascade(app.querySelectorAll(':scope > section, :scope > details'), { pas: 45 });
 }
 
 async function afficherPage(page, id) {
@@ -587,9 +717,14 @@ async function pageListe() {
   });
   const eff = app.querySelector('#effacer-filtres');
   if (eff) eff.onclick = () => { Object.assign(etat.filtres, { pays: '', ville: '', prix: '', type: '' }); rafraichir(); };
-  const choisie = app.querySelector('.onglet-cat.choisie');
-  if (choisie && choisie.dataset.catFiltre) choisie.scrollIntoView({ inline: 'center', block: 'nearest' });
+  // La rangée de catégories reste exactement où on l'avait laissée : c'est au doigt de la faire défiler.
+  const rangee = app.querySelector('.onglets-cats');
+  if (rangee) {
+    rangee.scrollLeft = gaucheCats;
+    rangee.addEventListener('scroll', () => { gaucheCats = rangee.scrollLeft; }, { passive: true });
+  }
 }
+let gaucheCats = 0;
 
 // Petite ligne sous la recherche : tout est-il bien parti vers le Studio ?
 function texteEnvoi(e) {
@@ -2102,21 +2237,29 @@ async function pageCarnet(id, sous) {
   surChange('#c-tel', (el) => { c.tel = el.value.trim(); if (c.tel) db.ecrireReglage('telFiche', c.tel); });
   surChange('#c-fini', (el) => { c.actif = !el.checked; });
   ['#c-fini', '#c-ville'].forEach((s) => champ(s).addEventListener('change', () => setTimeout(recharger, 50)));
-  // Supprimer : deux touchers, pour ne pas le faire par erreur.
-  const supprimer = async (b, texte) => {
-    if (!b.dataset.confirmer) {
-      b.dataset.confirmer = '1'; b.classList.add('confirmer');
-      if (texte) b.textContent = texte;
-      toast(`Touche encore pour supprimer ${prenom} (sa page ne s’ouvrira plus)`);
-      setTimeout(() => { delete b.dataset.confirmer; b.classList.remove('confirmer'); }, 5000);
-      return;
-    }
-    await effacerCarnet(c);
-    toast('Client supprimé');
-    revenir('#/clients');
+  // Supprimer : une petite feuille claire qui demande de confirmer (comme le menu de la liste).
+  const supprimer = () => {
+    premium.vibrer('moyen');
+    ouvrirFeuille(`
+      <div class="confirmer confirmer-seul">
+        <span class="confirmer-ico">${icone('trash-2', { taille: 24 })}</span>
+        <p><b>Supprimer ${esc(c.client?.nom || c.client?.prenom || 'ce client')} ?</b><span>Sa page « Mon voyage » ne s’ouvrira plus. Ça ne peut pas être annulé.</span></p>
+        <button type="button" class="bouton-danger plein" data-action="oui">Supprimer</button>
+        <button type="button" class="bouton-secondaire" data-action="non">Annuler</button>
+      </div>`, async (ev) => {
+      const b = ev.target.closest('[data-action]');
+      if (!b) return;
+      if (b.dataset.action === 'non') { fermerFeuille(true); return; }
+      premium.occupe(b);
+      await effacerCarnet(c);
+      premium.vibrer('succes');
+      fermerFeuille();
+      toast('Client supprimé', { ton: 'ok' });
+      revenir('#/clients');
+    });
   };
-  app.querySelector('#supprimer-haut').onclick = (ev) => supprimer(ev.currentTarget);
-  app.querySelector('#supprimer-carnet').onclick = (ev) => supprimer(ev.currentTarget, `Toucher encore pour supprimer`);
+  app.querySelector('#supprimer-haut').onclick = supprimer;
+  app.querySelector('#supprimer-carnet').onclick = supprimer;
 
 
   // Les choix du client : on regarde en arrivant, puis chaque minute tant que la page est ouverte.

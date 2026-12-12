@@ -9,10 +9,10 @@ export const TAXONOMIE = {
     types: {
       'Hôtel': ['Économique', '3 étoiles', 'Boutique', '4-5 étoiles', 'Tout-inclus', 'Historique'],
       'Auberge': ['Dortoir', 'Chambre privée', 'Capsule'],
-      "Chez l'habitant": ['Gîte', "Maison d'hôtes", 'Ferme'],
+      'Gîte et B&B': ['Gîte', "Maison d'hôtes", 'B&B', 'Ferme'],
       'Location': ['Appartement', 'Maison', 'Villa', 'Chalet'],
-      'Nature': ['Camping', 'Glamping', 'Éco-lodge', 'Bungalow de plage', 'Cabane', 'Refuge'],
-      'Traditionnel': ['Ryokan', 'Riad', 'Monastère'],
+      'Camping et cabanes': ['Camping', 'Glamping', 'Éco-lodge', 'Bungalow de plage', 'Cabane', 'Refuge'],
+      'Typique du pays': ['Ryokan', 'Riad', 'Monastère'],
     },
   },
   restos: {
@@ -21,9 +21,9 @@ export const TAXONOMIE = {
     types: {
       'Restaurant': ['Familial', 'Bistro', 'Gastronomique', 'International', 'Végé', 'Terrasse', 'Rooftop'],
       'Spécialité': ['Fruits de mer', 'Grillades', 'Pizza', 'Sushi', 'Tapas'],
-      'Rue': ['Stand', 'Marché', 'Food truck', 'Food court'],
+      'Cuisine de rue': ['Stand', 'Marché', 'Food truck', 'Food court'],
       'Café': ['Café', 'Boulangerie', 'Pâtisserie', 'Brunch', 'Salon de thé'],
-      'Expérience': ['Cours de cuisine', 'Visite gourmande', "Repas chez l'habitant", 'Dégustation'],
+      'Expérience gourmande': ['Cours de cuisine', 'Visite gourmande', "Repas chez l'habitant", 'Dégustation'],
     },
   },
   sport: {
@@ -32,8 +32,8 @@ export const TAXONOMIE = {
     types: {
       'Eau': ['Surf', 'Plongée', 'Snorkeling', 'Kayak', 'Paddle', 'Kitesurf', 'Rafting', 'Voile', 'Pêche'],
       'Montagne': ['Randonnée', 'Trek', 'Escalade', 'Vélo de montagne', 'Ski', 'Planche à neige'],
-      'Raquette': ['Tennis', 'Pickleball', 'Padel', 'Badminton', 'Squash'],
-      'Forme': ['Yoga', 'Gym', 'Course', 'Pilates'],
+      'Sports de raquette': ['Tennis', 'Pickleball', 'Padel', 'Badminton', 'Squash'],
+      'Mise en forme': ['Yoga', 'Gym', 'Course', 'Pilates'],
       'Sensations fortes': ['Tyrolienne', 'Parapente', 'Montgolfière', 'Saut en parachute', 'Quad', 'Karting'],
       'Combat': ['Boxe', 'Muay-thaï', 'Arts martiaux'],
       'Voir un match': ['Hockey', 'Soccer', 'Baseball', 'Basketball', 'Football'],
@@ -91,6 +91,19 @@ export const TAXONOMIE = {
     types: {},
   },
 };
+
+// Types renommés en décembre 2026 (noms plus clairs). Les endroits déjà enregistrés
+// avec l'ancien nom sont lus avec le nouveau.
+export const TYPES_RENOMMES = {
+  hebergement: { "Chez l'habitant": 'Gîte et B&B', 'Nature': 'Camping et cabanes', 'Traditionnel': 'Typique du pays' },
+  restos: { 'Rue': 'Cuisine de rue', 'Expérience': 'Expérience gourmande' },
+  sport: { 'Raquette': 'Sports de raquette', 'Forme': 'Mise en forme' },
+};
+export function typeAJour(e) {
+  const n = TYPES_RENOMMES[e?.categorie]?.[e?.type];
+  if (n) e.type = n;
+  return e;
+}
 
 // Valeur approximative de 1 unité de chaque monnaie en dollars canadiens.
 export const TAUX_PAR_DEFAUT = {
