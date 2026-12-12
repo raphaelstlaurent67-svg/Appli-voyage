@@ -387,19 +387,29 @@ document.addEventListener('click', (ev) => {
 const ONGLETS = ['liste', 'clients', 'demandes', 'reglages'];
 const ROUTE_ONGLET = { liste: '#/', clients: '#/clients', demandes: '#/demandes', reglages: '#/reglages' };
 // ---------- Passer d'un onglet à l'autre, comme Snapchat ----------
-// Les deux pages glissent ensemble, collées l'une à l'autre. Au doigt, la page suit le pouce
-// et on voit déjà la page d'à côté arriver ; un petit coup rapide suffit pour changer.
+// Toutes les pages sont posées côte à côte sur une seule « piste » qui glisse d'un bloc :
+// une seule chose bouge, donc les deux pages restent collées (jamais de noir entre les deux)
+// et vont exactement à la même vitesse. Au doigt, la piste suit le pouce ; un petit coup rapide
+// suffit ; on peut relancer pendant qu'elle bouge encore (glissements très rapides).
 const TITRES_ONGLETS = { liste: 'Explorer', clients: 'Clients', demandes: 'Demandes', reglages: 'Réglages' };
 const NAV_ONGLET = { liste: 0, clients: 1, demandes: 1, reglages: 2 };
 const COURBE_ONGLET = 'cubic-bezier(.22, .9, .24, 1)';
+const DEFILEMENTS = '.onglets-cats, .defile, .galerie, .puces-langues, .av-jours, .onglets-page';
 const instantanes = new Map(); // la dernière image de chaque onglet, pour la montrer pendant un glissement
-let fantome = null; // la copie de page qui glisse à côté de la vraie
-let doigtAFini = false; // le pouce a déjà fait glisser la nouvelle page : pas de 2e animation
 const mouvementReduit = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Une copie figée d'une page (on ne peut pas la toucher), posée par-dessus, à la même place.
+// Une copie ne garde pas où chaque rangée était défilée : on le note, puis on le remet une fois posée.
+function noterDefilements(source, copie) {
+  const a = source.querySelectorAll(DEFILEMENTS); const b = copie.querySelectorAll(DEFILEMENTS);
+  a.forEach((el, i) => { if (b[i] && el.scrollLeft) b[i].dataset.gauche = el.scrollLeft; });
+}
+function remettreDefilements(copie) {
+  copie.querySelectorAll('[data-gauche]').forEach((el) => { el.scrollLeft = +el.dataset.gauche; });
+}
+// Une copie figée d'une page (on ne peut pas la toucher), à la même place que la vraie.
 function copierPage(source, y) {
   const el = source.cloneNode(true);
+  noterDefilements(source, el);
   el.removeAttribute('id');
   el.className = 'fantome-page';
   el.setAttribute('aria-hidden', 'true');
@@ -407,7 +417,7 @@ function copierPage(source, y) {
   el.style.transform = '';
   el.style.top = `${-y}px`;
   // Les en-têtes collés en haut restent en haut dans la copie aussi.
-  if (source === app) {
+  if (source === app && y > 0) {
     [...app.children].forEach((enfant, k) => {
       if (getComputedStyle(enfant).position !== 'sticky') return;
       const decale = enfant.getBoundingClientRect().top - (enfant.offsetTop - window.scrollY);
@@ -423,13 +433,12 @@ function pageDAttente(nom) {
   el.innerHTML = `<h1>${esc(TITRES_ONGLETS[nom] || '')}</h1><i></i><i></i><i></i><i></i>`;
   return el;
 }
-function retirerFantome() {
-  if (fantome) fantome.remove();
-  fantome = null;
-}
 function garderInstantane() {
   const nom = document.body.dataset.page;
-  if (ONGLETS.includes(nom)) instantanes.set(nom, app.cloneNode(true));
+  if (!ONGLETS.includes(nom) || !app.firstElementChild) return;
+  const c = app.cloneNode(true);
+  noterDefilements(app, c);
+  instantanes.set(nom, c);
 }
 // La pastille sous les onglets du bas : elle glisse vers l'onglet choisi.
 function placerPastille(position, { anime = true } = {}) {
@@ -449,88 +458,191 @@ function placerPastille(position, { anime = true } = {}) {
 }
 window.addEventListener('resize', () => placerPastille(NAV_ONGLET[document.body.dataset.page], { anime: false }));
 
-// Toucher un onglet : l'ancienne page part d'un côté, la nouvelle arrive de l'autre.
-function glisserVers(sortant, avance) {
-  const w = window.innerWidth;
-  const d = avance ? 1 : -1;
-  const options = { duration: 360, easing: COURBE_ONGLET };
-  sortant.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-d * w}px)` }], options).finished
-    .then(() => sortant.remove(), () => sortant.remove());
-  app.animate([{ transform: `translateX(${d * w}px)` }, { transform: 'translateX(0)' }], options);
-}
+const piste = (() => {
+  let el = null; // la piste (null quand rien ne glisse)
+  let cases = new Map(); // position sur la piste -> nom de l'onglet
+  let largeur = 0;
+  let decalage = 0; // où est la piste, en px (0 = la case 0 à l'écran)
+  let anim = null; // l'animation en cours
+  let visee = null; // la case où la piste va s'arrêter
+  let doigt = false;
 
-(function glisserEntreOnglets() {
-  let x0 = null; let y0 = null; let sens = null; let voisin = null; let largeur = 0;
-  let suivi = []; // les derniers mouvements du doigt, pour sentir un petit coup rapide
-  const bloque = (cible) => cible.closest('input, textarea, select, .onglets-cats, .galerie, .puces-langues, .defile, .av-jours, #feuille, .pas-glisser');
-  const position = (el, x) => { el.style.transform = `translateX(${x}px)`; };
-  const animer = (el, vers, duree) => {
-    const depuis = el.style.transform || 'translateX(0)';
-    el.style.transform = `translateX(${vers}px)`;
-    return el.animate([{ transform: depuis }, { transform: `translateX(${vers}px)` }], { duration: duree, easing: COURBE_ONGLET }).finished.catch(() => {});
-  };
+  const actif = () => Boolean(el);
+  const ecrire = () => { el.style.transform = `translate3d(${decalage}px,0,0)`; };
+  function pastilleSuit({ anime = false } = {}) {
+    const p = -decalage / largeur;
+    const a = cases.get(Math.floor(p)); const b = cases.get(Math.ceil(p)) ?? a;
+    const na = NAV_ONGLET[a ?? b]; const nb = NAV_ONGLET[b];
+    placerPastille(na + (nb - na) * (p - Math.floor(p)), { anime });
+  }
+  function poserCase(pos, nom, contenu) {
+    let c = el.querySelector(`.piste-case[data-pos="${pos}"]`);
+    if (!c) {
+      c = document.createElement('div');
+      c.className = 'piste-case';
+      c.dataset.pos = pos;
+      c.style.left = `${pos * largeur}px`;
+      c.style.width = `${largeur}px`;
+      el.appendChild(c);
+    }
+    c.replaceChildren(contenu);
+    remettreDefilements(contenu);
+    cases.set(pos, nom);
+  }
+  function image(nom) { return instantanes.has(nom) ? copierPage(instantanes.get(nom), 0) : pageDAttente(nom); }
+  // Monte la piste avec la page actuelle dans la case de son rang.
+  function monter() {
+    const nom = document.body.dataset.page;
+    largeur = window.innerWidth;
+    el = document.createElement('div');
+    el.className = 'piste';
+    el.setAttribute('aria-hidden', 'true');
+    cases = new Map();
+    const pos = ONGLETS.indexOf(nom);
+    decalage = -pos * largeur;
+    ecrire();
+    document.body.appendChild(el);
+    poserCase(pos, nom, copierPage(app, window.scrollY));
+    app.style.visibility = 'hidden';
+    visee = pos;
+  }
+  // La page voisine d'une case (selon l'ordre des onglets).
+  function assurerVoisin(pos, sens) {
+    const nom = cases.get(pos);
+    if (nom == null) return null;
+    const cible = ONGLETS[ONGLETS.indexOf(nom) + sens];
+    if (!cible) return null;
+    if (cases.get(pos + sens) !== cible) poserCase(pos + sens, cible, image(cible));
+    return pos + sens;
+  }
+  // Arrête l'animation là où elle est (pour qu'un nouveau geste la reprenne en main).
+  function saisir() {
+    if (!anim) return;
+    const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+    decalage = m.m41;
+    anim.cancel(); anim = null;
+    ecrire();
+  }
+  function demonter() {
+    if (!el || doigt || anim) return;
+    // On ne range la piste que quand la vraie page affichée est bien celle à l'écran.
+    if (cases.get(visee) !== document.body.dataset.page || routeEnCours) return;
+    app.style.visibility = '';
+    el.remove(); el = null; cases = new Map();
+    placerPastille(NAV_ONGLET[document.body.dataset.page]);
+  }
+  // Fait glisser la piste jusqu'à une case, puis ouvre la vraie page.
+  function filer(pos, duree) {
+    visee = pos;
+    const nom = cases.get(pos);
+    const vers = -pos * largeur;
+    const depuis = decalage;
+    decalage = vers;
+    ecrire();
+    pastilleSuit({ anime: true });
+    if (nom !== document.body.dataset.page) aller(ROUTE_ONGLET[nom]);
+    if (Math.abs(vers - depuis) < 1 || mouvementReduit()) { demonter(); return; }
+    const a = el.animate([{ transform: `translate3d(${depuis}px,0,0)` }, { transform: `translate3d(${vers}px,0,0)` }], { duration: duree, easing: COURBE_ONGLET });
+    anim = a;
+    a.finished.then(() => { if (anim === a) { anim = null; demonter(); } }, () => {});
+  }
+  // La vraie page vient d'être dessinée : on met son image à jour sur la piste (si elle y est).
+  function pageDessinee() {
+    if (!el) return;
+    const nom = document.body.dataset.page;
+    if (cases.get(visee) === nom) poserCase(visee, nom, copierPage(app, 0));
+    demonter();
+  }
+
+  // ----- Au doigt -----
+  let x0 = null; let y0 = null; let sens = null; let depart = 0; let suivi = [];
+  let repris = false; let sensRepris = 0; let viseeReprise = 0; // geste lancé pendant que la piste bougeait encore
+  const bloque = (cible) => cible.closest('input, textarea, select, #feuille, .pas-glisser, .onglets-cats, .defile, .galerie, .puces-langues, .av-jours');
   document.addEventListener('touchstart', (ev) => {
     x0 = null;
-    if (fantome || ev.touches.length !== 1 || !ONGLETS.includes(document.body.dataset.page) || !feuille.hidden || bloque(ev.target)) return;
-    x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; sens = null; voisin = null;
-    largeur = window.innerWidth;
+    if (ev.touches.length !== 1 || !feuille.hidden || bloque(ev.target)) return;
+    if (!el && !ONGLETS.includes(document.body.dataset.page)) return;
+    x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; sens = null;
     suivi = [{ x: x0, t: ev.timeStamp }];
+    // La piste bouge encore : on la rattrape au vol, là où elle est.
+    repris = Boolean(el && anim);
+    if (el) { saisir(); doigt = true; sens = 'x'; depart = decalage; }
+    if (repris) { sensRepris = -visee * largeur < decalage ? 1 : -1; viseeReprise = visee; }
   }, { passive: true });
   document.addEventListener('touchmove', (ev) => {
     if (x0 == null) return;
-    const dx = ev.touches[0].clientX - x0; const dy = ev.touches[0].clientY - y0;
-    if (!sens && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) sens = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
-    if (sens !== 'x') return;
-    suivi.push({ x: ev.touches[0].clientX, t: ev.timeStamp });
-    if (suivi.length > 6) suivi.shift();
-    const k = ONGLETS.indexOf(document.body.dataset.page);
-    const cible = ONGLETS[k + (dx < 0 ? 1 : -1)] || null;
-    // On change de côté : on montre l'autre page voisine.
-    if (cible !== voisin) {
-      retirerFantome();
-      voisin = cible;
-      if (cible) {
-        fantome = instantanes.has(cible) ? copierPage(instantanes.get(cible), 0) : pageDAttente(cible);
-        document.body.appendChild(fantome);
-      }
+    const x = ev.touches[0].clientX;
+    const dx = x - x0; const dy = ev.touches[0].clientY - y0;
+    if (!sens && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+      sens = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      if (sens === 'x') { if (!el) monter(); doigt = true; depart = decalage; x0 = x; }
     }
-    // Au bout (pas de page de ce côté), la page résiste comme un élastique.
-    const x = cible ? dx : dx / (1 + Math.abs(dx) / 60) ;
-    position(app, x);
-    if (fantome) position(fantome, x + (dx < 0 ? largeur : -largeur));
-    if (cible) placerPastille(NAV_ONGLET[ONGLETS[k]] + (NAV_ONGLET[cible] - NAV_ONGLET[ONGLETS[k]]) * Math.min(1, Math.abs(dx) / largeur), { anime: false });
-  }, { passive: true });
-  const fin = async (ev) => {
+    if (sens !== 'x') return;
+    if (ev.cancelable) ev.preventDefault(); // la page ne défile pas pendant qu'on glisse de côté
+    suivi.push({ x, t: ev.timeStamp });
+    while (suivi.length > 2 && ev.timeStamp - suivi[0].t > 90) suivi.shift();
+    const d = x - x0;
+    // Les voisines arrivent au besoin ; au bout (pas de page de ce côté), la piste résiste comme un élastique.
+    const p = -(depart + d) / largeur;
+    const g = Math.floor(p); const h = Math.ceil(p);
+    if (!cases.has(g)) assurerVoisin(g + 1, -1);
+    if (!cases.has(h)) assurerVoisin(h - 1, 1);
+    const min = -Math.max(...cases.keys()) * largeur; const max = -Math.min(...cases.keys()) * largeur;
+    let v = depart + d;
+    if (v > max) v = max + (v - max) / (1 + (v - max) / 60);
+    if (v < min) v = min - (min - v) / (1 + (min - v) / 60);
+    decalage = v;
+    ecrire();
+    pastilleSuit();
+  }, { passive: false });
+  const fin = (ev) => {
     if (x0 == null) return;
-    const xFin = ev.changedTouches?.[0]?.clientX ?? x0;
-    const dx = xFin - x0;
     x0 = null;
-    if (sens !== 'x') return;
-    const k = ONGLETS.indexOf(document.body.dataset.page);
-    const premier = suivi[0];
-    const vitesse = premier && ev.timeStamp > premier.t ? (xFin - premier.x) / (ev.timeStamp - premier.t) : 0; // px par ms
-    const cible = voisin;
-    const passe = cible && (Math.abs(dx) > largeur * 0.33 || (Math.abs(vitesse) > 0.35 && Math.sign(vitesse) === Math.sign(dx)));
-    if (!passe) {
-      // On revient en place.
-      placerPastille(NAV_ONGLET[ONGLETS[k]]);
-      const f = fantome;
-      await Promise.all([animer(app, 0, 260), f ? animer(f, dx < 0 ? largeur : -largeur, 260) : null]);
-      app.style.transform = '';
-      if (f === fantome) retirerFantome();
-      return;
+    if (!el || !doigt) return;
+    doigt = false;
+    // Vitesse du pouce juste avant de lâcher (0 s'il s'est arrêté avant de lâcher).
+    const premier = suivi[0]; const dernier = suivi.at(-1);
+    const vitesse = dernier.t > premier.t && ev.timeStamp - dernier.t < 120 ? (dernier.x - premier.x) / (dernier.t - premier.t) : 0; // px par ms
+    const p = -decalage / largeur;
+    const vers = decalage < depart ? 1 : -1; // le sens où le pouce a poussé la piste
+    let pos;
+    if (Math.abs(decalage - depart) < 4) pos = visee; // simple toucher pendant le glissement : il continue
+    else if (Math.abs(vitesse) > 0.25) {
+      // Petit coup rapide : on passe à la page suivante dans ce sens. Plusieurs coups de suite
+      // enchaînent les pages (on part de la page qui arrivait déjà).
+      const v = vitesse < 0 ? 1 : -1;
+      pos = repris && v === sensRepris ? viseeReprise + v : (v > 0 ? Math.floor(p) + 1 : Math.ceil(p) - 1);
+      for (let q = pos - v; !cases.has(pos) && cases.has(q); q += v) if (assurerVoisin(q, v) == null) break;
+    } else {
+      // Lent : on change si on a tiré plus du tiers de la page, sinon on revient.
+      const avance = vers > 0 ? p - Math.floor(p) : Math.ceil(p) - p;
+      pos = vers > 0 ? Math.floor(p) + (avance > 0.33 ? 1 : 0) : Math.ceil(p) - (avance > 0.33 ? 1 : 0);
     }
-    // La nouvelle page finit d'arriver, à la vitesse du pouce.
-    const reste = largeur - Math.abs(dx);
-    const duree = Math.max(160, Math.min(320, Math.abs(vitesse) > 0.1 ? reste / Math.abs(vitesse) * 1.6 : 300));
-    premium.vibrer('leger');
-    placerPastille(NAV_ONGLET[cible]);
-    await Promise.all([animer(app, dx < 0 ? -largeur : largeur, duree), animer(fantome, 0, duree)]);
-    doigtAFini = true;
-    aller(ROUTE_ONGLET[cible]);
+    pos = Math.max(Math.min(...cases.keys()), Math.min(Math.max(...cases.keys()), pos));
+    const reste = Math.abs(-pos * largeur - decalage);
+    const duree = Math.max(180, Math.min(340, Math.abs(vitesse) > 0.2 ? (reste / Math.abs(vitesse)) * 1.5 : 300));
+    if (cases.get(pos) !== cases.get(visee) || pos !== visee) premium.vibrer('leger');
+    filer(pos, duree);
   };
   document.addEventListener('touchend', fin, { passive: true });
   document.addEventListener('touchcancel', fin, { passive: true });
+
+  // Toucher un onglet (en bas, ou Clients / Demandes) : même glissement, tout de suite, sans attendre la page.
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest('a[href^="#/"]');
+    if (!a || ev.defaultPrevented) return;
+    const cible = Object.keys(ROUTE_ONGLET).find((k) => ROUTE_ONGLET[k] === a.getAttribute('href'));
+    const ici = el ? cases.get(visee) : document.body.dataset.page;
+    if (!cible || !ONGLETS.includes(ici) || cible === ici || mouvementReduit()) return;
+    ev.preventDefault();
+    if (!el) monter(); else saisir();
+    const s = ONGLETS.indexOf(cible) > ONGLETS.indexOf(ici) ? 1 : -1;
+    const pos = visee + s;
+    if (cases.get(pos) !== cible) poserCase(pos, cible, image(cible));
+    filer(pos, 340);
+  });
+
+  return { actif, pageDessinee };
 })();
 
 // Une page qui s'ouvre glisse depuis la droite ; en revenant, depuis la gauche. Puis les listes arrivent une ligne à la fois.
@@ -552,31 +664,31 @@ function animerPage(nom) {
 }
 app.addEventListener('animationend', (ev) => { if (ev.target === app) app.classList.remove('page-avance', 'page-recule'); });
 
-async function router() {
+// Une seule page se dessine à la fois : si on change encore d'onglet pendant qu'elle se dessine,
+// la suivante attend son tour (sinon une page lente pourrait écraser la bonne).
+let routeEnCours = null;
+let routeEncore = false;
+function router() {
+  if (routeEnCours) { routeEncore = true; return routeEnCours; }
+  routeEnCours = (async () => {
+    try {
+      do { routeEncore = false; await routerUneFois(); } while (routeEncore);
+    } finally { routeEnCours = null; }
+    piste.pageDessinee();
+  })();
+  return routeEnCours;
+}
+async function routerUneFois() {
   noterRang();
   fermerFeuille();
   const [, page, id] = (location.hash || '#/').split('/');
   const nom = page || 'liste';
   const de = document.body.dataset.page;
   const entreOnglets = ONGLETS.includes(nom) && ONGLETS.includes(de) && nom !== de;
-  garderInstantane();
-  // Onglet touché : on garde une image de la page qu'on quitte, pour la faire glisser.
-  let sortant = null;
-  if (entreOnglets && !doigtAFini && !mouvementReduit()) {
-    sortant = copierPage(app, window.scrollY);
-    document.body.appendChild(sortant);
-  }
+  if (nom !== de) garderInstantane();
   const nouvelle = animerPage(nom);
   await afficherPage(page, id);
-  placerPastille(NAV_ONGLET[nom], { anime: de != null });
-  if (doigtAFini) {
-    // Le pouce a déjà amené la page : la vraie remplace l'image, sans bouger.
-    app.style.transform = '';
-    retirerFantome();
-    doigtAFini = false;
-  } else if (sortant) {
-    glisserVers(sortant, ONGLETS.indexOf(nom) > ONGLETS.indexOf(de));
-  }
+  if (!piste.actif()) placerPastille(NAV_ONGLET[nom], { anime: de != null });
   if (nouvelle && !entreOnglets) premium.cascade(app.querySelectorAll('#cartes > li, #carnets > li, #liste-liens > li'));
   if (nouvelle && nom === 'carnet') premium.cascade(app.querySelectorAll(':scope > section, :scope > details'), { pas: 45 });
 }
@@ -705,7 +817,7 @@ async function pageListe() {
   app.querySelector('#btn-filtres').onclick = () => app.querySelector('#filtres').classList.toggle('ouvert');
   app.querySelector('#tri').onchange = (ev) => { etat.filtres.tri = ev.target.value || 'recent'; rafraichir(); };
   app.querySelectorAll('[data-cat-filtre]').forEach((b) => {
-    b.onclick = () => { etat.filtres.categorie = b.dataset.catFiltre; etat.filtres.type = ''; rafraichir(); };
+    b.onclick = () => { etat.filtres.categorie = b.dataset.catFiltre; etat.filtres.type = ''; revelerCat = true; rafraichir(); };
   });
   app.querySelectorAll('[data-filtre]').forEach((s) => {
     s.onchange = () => {
@@ -722,9 +834,22 @@ async function pageListe() {
   if (rangee) {
     rangee.scrollLeft = gaucheCats;
     rangee.addEventListener('scroll', () => { gaucheCats = rangee.scrollLeft; }, { passive: true });
+    // Catégorie touchée à moitié cachée au bord : la rangée bouge juste assez pour la montrer au complet
+    // (sans la mettre au milieu).
+    const choisie = revelerCat && rangee.querySelector('.onglet-cat.choisie');
+    revelerCat = false;
+    if (choisie) {
+      const r = rangee.getBoundingClientRect(); const c = choisie.getBoundingClientRect();
+      const marge = 16;
+      let d = 0;
+      if (c.right > r.right - marge) d = c.right - (r.right - marge);
+      else if (c.left < r.left + marge) d = c.left - (r.left + marge);
+      if (Math.abs(d) > 1) rangee.scrollTo({ left: rangee.scrollLeft + d, behavior: mouvementReduit() ? 'auto' : 'smooth' });
+    }
   }
 }
 let gaucheCats = 0;
+let revelerCat = false;
 
 // Petite ligne sous la recherche : tout est-il bien parti vers le Studio ?
 function texteEnvoi(e) {

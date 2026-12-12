@@ -184,11 +184,11 @@ body[data-page="ajouter"] .nav, body[data-page="modifier"] .nav { display: none;
 
 .onglets-cats {
   display: flex; gap: 26px; overflow-x: auto; margin: 10px -20px 0; padding: 6px 20px 0;
-  scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 20px;
+  scrollbar-width: none;
 }
 .onglets-cats::-webkit-scrollbar { display: none; }
 .onglet-cat {
-  flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; scroll-snap-align: start;
+  flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 4px 0 10px; border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer;
   color: var(--doux); font-size: .78rem; font-weight: 600; white-space: nowrap; transition: color .15s, border-color .15s;
 }
@@ -874,11 +874,18 @@ body[data-page="outils"] { padding-bottom: 24px; }
 .etapes-alerte b { font-size: .92rem; }
 .sujet-alerte { font-size: .85rem; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); word-break: break-all; user-select: all; -webkit-user-select: all; }
 
-/* Glisser d'un onglet à l'autre (comme Snapchat) : la page d'à côté est une copie figée posée à côté */
-.fantome-page {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 1; max-width: 720px; margin: 0 auto; padding-inline: 20px;
-  pointer-events: none; will-change: transform; background: var(--fond);
+/* Glisser d'un onglet à l'autre (comme Snapchat) : toutes les pages sont des copies figées posées
+   côte à côte sur une seule piste qui glisse d'un bloc (jamais d'espace entre deux pages). */
+.piste {
+  position: fixed; top: 0; left: 0; bottom: 0; width: 100%; z-index: 2; pointer-events: none;
+  will-change: transform; background: var(--fond); contain: layout;
 }
+.piste-case { position: absolute; top: 0; bottom: 0; overflow: hidden; background: var(--fond); }
+.fantome-page {
+  position: absolute; top: 0; left: 0; right: 0; max-width: 720px; margin: 0 auto; padding-inline: 20px;
+  pointer-events: none; background: var(--fond);
+}
+.fantome-page:not(.fantome-vide) *, .fantome-page:not(.fantome-vide) { animation: none !important; transition: none !important; }
 .fantome-vide { bottom: 0; padding-top: calc(24px + env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 14px; }
 .fantome-vide h1 { font-size: 1.6rem; margin: 0 0 6px; }
 .fantome-vide i { display: block; height: 76px; border-radius: var(--rayon); background: var(--surface-2); animation: lueur-vide 1.2s ease-in-out infinite alternate; }
