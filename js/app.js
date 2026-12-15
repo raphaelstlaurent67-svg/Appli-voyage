@@ -443,6 +443,33 @@ function garderInstantane() {
   c.style.visibility = '';
   noterDefilements(app, c);
   instantanes.set(nom, c);
+  // Gardée aussi sur le téléphone, quand l'appli ne fait rien (voir instantaneGarde).
+  const garder = () => enregistrerInstantane(nom, c);
+  if (window.requestIdleCallback) requestIdleCallback(garder, { timeout: 2000 }); else setTimeout(garder, 300);
+}
+// Au prochain lancement, le premier glissement montre déjà la vraie page d'à côté (comme une
+// appli native) au lieu d'une page vide qui se remplit. Elle est remplacée dès qu'on lâche.
+const cleInstantane = (nom) => `instantane:${nom}`;
+function enregistrerInstantane(nom, c) {
+  try {
+    const copie = c.cloneNode(true);
+    // Les photos d'une session (blob:) ne valent plus rien au prochain lancement.
+    copie.querySelectorAll('img[src^="blob:"]').forEach((img) => img.removeAttribute('src'));
+    const html = copie.outerHTML;
+    if (html.length < 400000) localStorage.setItem(cleInstantane(nom), html);
+  } catch (_) { /* stockage plein ou privé : pas grave */ }
+}
+function instantaneGarde(nom) {
+  if (instantanes.has(nom)) return instantanes.get(nom);
+  try {
+    const html = localStorage.getItem(cleInstantane(nom));
+    if (!html) return null;
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    const el = t.content.firstElementChild;
+    if (el) instantanes.set(nom, el);
+    return el;
+  } catch (_) { return null; }
 }
 // La pastille sous les onglets du bas : elle glisse vers l'onglet choisi.
 function placerPastille(position, { anime = true } = {}) {
@@ -502,7 +529,7 @@ const piste = (() => {
     cases.set(pos, nom);
     majBouton();
   }
-  function image(nom) { return instantanes.has(nom) ? copierPage(instantanes.get(nom), 0) : pageDAttente(nom); }
+  function image(nom) { const i = instantaneGarde(nom); return i ? copierPage(i, 0) : pageDAttente(nom); }
   // Monte la piste avec la page actuelle dans la case de son rang.
   function monter() {
     const nom = document.body.dataset.page;
