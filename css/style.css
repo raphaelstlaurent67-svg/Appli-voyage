@@ -418,7 +418,7 @@ summary small { font-weight: 500; font-size: .85rem; color: var(--doux); letter-
 .tuiles { --c: var(--doux); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 /* Tuiles centrées : icône dans une pastille de couleur, nom, puis quelques exemples. */
 .tuile {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 128px; padding: 16px 10px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; min-height: 128px; padding: 16px 10px;
   border-radius: var(--rayon); border: 1px solid var(--bordure); cursor: pointer; text-align: center;
   background: var(--surface); color: var(--encre); box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
   transition: border-color .15s, box-shadow .15s, transform .15s cubic-bezier(.3, 1.4, .5, 1), background .15s;
@@ -968,3 +968,33 @@ html.change-style body, html.change-style body * { transition: background-color 
 #toast { max-width: calc(100vw - 32px); }
 #toast .toast-texte { overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .nav a.actif .ico-plein, .secoue { animation: none; } }
+
+/* ---------- Vue « Carte » de la liste (bouton flottant comme Airbnb) ---------- */
+.pilule-carte-zone { position: sticky; bottom: calc(var(--nav) + 18px + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; z-index: 4; margin-top: 8px; height: 0; overflow: visible; }
+.pilule-carte {
+  pointer-events: auto; transform: translateY(-100%); display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px; border: 0;
+  background: var(--encre); color: var(--surface); font: inherit; font-weight: 700; font-size: .95rem; box-shadow: 0 6px 20px rgba(0, 0, 0, .28); cursor: pointer;
+  transition: transform .15s cubic-bezier(.3, 1.4, .5, 1);
+}
+.pilule-carte:active { transform: translateY(-100%) scale(.95); }
+.pilule-carte[hidden] { display: none; }
+.carte-monde { position: relative; margin: 0; border-radius: var(--rayon); overflow: hidden; border: 1px solid var(--bordure); background: var(--surface-2, #eef0f2); }
+.carte-monde[hidden] { display: none; }
+.carte-leaflet { position: absolute; inset: 0; }
+.carte-erreur { padding: 40px 20px; text-align: center; color: var(--doux); }
+.repere-tel span {
+  display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; position: relative;
+  background: var(--surface, #fff); color: var(--c); border: 2px solid var(--c); box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+  transition: transform .15s cubic-bezier(.3, 1.6, .5, 1), background .15s, color .15s;
+}
+.repere-tel span i { position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface, #fff); }
+.repere-tel.actif { z-index: 1000 !important; }
+.repere-tel.actif span { transform: scale(1.2); background: var(--c); color: #fff; }
+.carte-apercu { position: absolute; left: 10px; right: 10px; bottom: 74px; z-index: 500; animation: monter-apercu .22s cubic-bezier(.3, 1.3, .5, 1); }
+.carte-apercu .cartes { margin: 0; padding: 0; list-style: none; }
+.carte-apercu .carte { display: grid; grid-template-columns: 96px 1fr; background: var(--surface); border-radius: var(--rayon); box-shadow: var(--ombre-forte); overflow: hidden; }
+.carte-apercu .carte-image { aspect-ratio: auto; height: 100%; min-height: 96px; border-radius: 0; }
+.carte-apercu .carte-badge, .carte-apercu .carte-nb { display: none; }
+.carte-apercu .carte-corps { padding: 10px 12px; }
+@keyframes monter-apercu { from { transform: translateY(16px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .carte-apercu { animation: none; } }
