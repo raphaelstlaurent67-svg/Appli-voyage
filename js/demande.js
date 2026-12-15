@@ -115,6 +115,7 @@ const TXT = {
     occasion: 'C’est pour quelle occasion ?', rythme: 'Votre rythme', budget: 'Budget par personne', budgetAide: 'Vols compris, en dollars canadiens. Pour viser juste dès la première proposition.',
     bravo: { lune: 'Félicitations ! Nous prévoirons les petites attentions qui rendent une lune de miel inoubliable.', couple: 'Bel anniversaire ! Nous penserons aux moments à deux.', fete: 'Une belle occasion à fêter : nous prévoirons un moment spécial.', famille: 'Nous choisirons des endroits où petits et grands sont bien accueillis.' },
     occasionMot: 'Occasion', rythmeMot: 'Rythme', budgetMot: 'Budget', parPers: 'par personne',
+    laSuite: 'La suite', suite: [['Nous lisons votre demande', 'Aujourd’hui'], ['Un appel de 15 minutes', 'Nous vous écrivons sous 12 heures pour le fixer'], ['Votre première proposition', 'Un itinéraire jour par jour, à ajuster ensemble']],
     dureesRapides: [[7, '1 semaine'], [10, '10 jours'], [14, '2 semaines'], [21, '3 semaines']],
     errDestination: 'Choisissez au moins un pays ou une région.', errDuree: 'Indiquez la durée approximative du voyage.', errDatesPays: 'Choisissez les dates de chaque pays.', errStyle: 'Choisissez un style de voyage.', errNom: 'Indiquez votre nom.', errCourriel: 'Indiquez une adresse courriel valide.',
     etapeSur: (i, n) => `Étape ${i} sur ${n}`, facultatif: 'Facultatif', optionnel: 'facultatif',
@@ -170,7 +171,7 @@ const TXT = {
     mesEnvies: 'Envies', aVoirCourt: 'À ne pas manquer',
     presque: 'Votre demande est prête', presqueTxt: 'Envoyez-la-nous avec un des boutons ci-dessous. Notre équipe vous répond avec une proposition d’itinéraire.',
     horsLigne: 'Pas de connexion', horsLigneTxt: 'Votre demande est gardée sur cet appareil. Elle partira toute seule dès le retour du réseau.',
-    envoiCours: 'Envoi de votre demande', envoyee: 'Demande envoyée', envoyeeTxt: 'Merci. Nous vous répondons sous 12 heures pour convenir d’un appel et vous présenter une première proposition.', echec: 'L’envoi automatique n’a pas fonctionné. Envoyez votre demande avec un de ces boutons.',
+    envoiCours: 'Envoi de votre demande', envoyee: 'Demande envoyée', envoyeeTxt: 'Merci ! Votre demande est entre bonnes mains.', echec: 'L’envoi automatique n’a pas fonctionné. Envoyez votre demande avec un de ces boutons.',
     parCourriel: 'Envoyer par courriel', parMessage: 'Envoyer par message', copier: 'Copier la demande',
     image: 'Enregistrer le résumé en image', imageAide: 'Pratique pour le montrer aux autres voyageurs.', modifier: 'Modifier mes réponses', nouvelle: 'Faire une autre demande',
     maxTitre: 'Vos demandes sont bien reçues', maxTxt: 'Vous nous avez déjà envoyé 2 demandes. Nous vous répondons sous 12 heures. Pour ajouter un détail, répondez simplement à notre message.', maxRetour: 'Revenir au formulaire',
@@ -186,6 +187,7 @@ const TXT = {
     occasion: 'What’s the occasion?', rythme: 'Your pace', budget: 'Budget per person', budgetAide: 'Flights included, in Canadian dollars. So our first proposal hits the mark.',
     bravo: { lune: 'Congratulations! We’ll plan the little touches that make a honeymoon unforgettable.', couple: 'Happy anniversary! We’ll plan some special moments for two.', fete: 'Something to celebrate: we’ll plan a special moment.', famille: 'We’ll pick places where kids and grown-ups feel welcome.' },
     occasionMot: 'Occasion', rythmeMot: 'Pace', budgetMot: 'Budget', parPers: 'per person',
+    laSuite: 'What happens next', suite: [['We read your request', 'Today'], ['A 15-minute call', 'We’ll write within 12 hours to set it up'], ['Your first proposal', 'A day-by-day itinerary to adjust together']],
     dureesRapides: [[7, '1 week'], [10, '10 days'], [14, '2 weeks'], [21, '3 weeks']],
     errDestination: 'Choose at least one country or region.', errDuree: 'Enter the approximate length of your trip.', errDatesPays: 'Choose the dates for each country.', errStyle: 'Choose a travel style.', errNom: 'Enter your name.', errCourriel: 'Enter a valid email address.',
     etapeSur: (i, n) => `Step ${i} of ${n}`, facultatif: 'Optional', optionnel: 'optional',
@@ -241,7 +243,7 @@ const TXT = {
     mesEnvies: 'Interests', aVoirCourt: 'Not to miss',
     presque: 'Your request is ready', presqueTxt: 'Send it to us with one of the buttons below. Our team will reply with an itinerary proposal.',
     horsLigne: 'No connection', horsLigneTxt: 'Your request is saved on this device. It will be sent automatically as soon as you’re back online.',
-    envoiCours: 'Sending your request', envoyee: 'Request sent', envoyeeTxt: 'Thank you. We’ll get back to you within 12 hours to set up a call and share a first proposal.', echec: 'Automatic sending did not work. Please send your request with one of these buttons.',
+    envoiCours: 'Sending your request', envoyee: 'Request sent', envoyeeTxt: 'Thank you! Your request is in good hands.', echec: 'Automatic sending did not work. Please send your request with one of these buttons.',
     parCourriel: 'Send by email', parMessage: 'Send by message', copier: 'Copy the request',
     image: 'Save the summary as an image', imageAide: 'Handy to show the other travellers.', modifier: 'Edit my answers', nouvelle: 'Start a new request',
     maxTitre: 'Your requests have been received', maxTxt: 'You have already sent us 2 requests. We’ll get back to you within 12 hours. To add a detail, simply reply to our message.', maxRetour: 'Back to the form',
@@ -1346,7 +1348,7 @@ async function envoyer() {
       <header class="haut">${enTete(null)}</header>
       <section class="merci ${etat}">
         <span class="merci-ico">${etat === 'envoi' ? '<i class="roue"></i>' : icone(etat === 'ok' ? 'check' : etat === 'attente' ? 'wifi-off' : 'send', { taille: 30, epaisseur: 2.4 })}</span>
-        ${etat === 'envoi' ? `<h1>${t().envoiCours}</h1>` : etat === 'attente' ? `<h1>${t().horsLigne}</h1><p>${t().horsLigneTxt}</p>` : etat === 'ok' ? `<h1>${t().envoyee}</h1><p>${t().envoyeeTxt}</p>` : `<h1>${t().presque}</h1><p>${POUR ? t().echec : t().presqueTxt}</p>`}
+        ${etat === 'envoi' ? `<h1>${t().envoiCours}</h1>` : etat === 'attente' ? `<h1>${t().horsLigne}</h1><p>${t().horsLigneTxt}</p>` : etat === 'ok' ? `<h1>${t().envoyee}</h1><p>${t().envoyeeTxt}</p><div class="suite"><p class="suite-titre">${t().laSuite}</p><ol>${t().suite.map(([titre, quand], i) => `<li class="${i ? '' : 'fait'}"><i>${i ? i + 1 : icone('check', { taille: 14, epaisseur: 3 })}</i><span><b>${titre}</b><small>${quand}</small></span></li>`).join('')}</ol></div>` : `<h1>${t().presque}</h1><p>${POUR ? t().echec : t().presqueTxt}</p>`}
         ${etat === 'manuel' ? `        <div class="boutons-envoi">
           ${POUR ? `<a class="bouton" href="mailto:${encodeURIComponent(POUR)}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(texte)}">${icone('mail', { taille: 18 })} ${t().parCourriel}</a>` : ''}
           ${TEL ? `<a class="bouton ${POUR ? 'secondaire' : ''}" href="sms:${TEL}?&body=${encodeURIComponent(texte)}">${icone('message-circle', { taille: 18 })} ${t().parMessage}</a>`

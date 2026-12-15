@@ -627,3 +627,22 @@ html.arrivee-photo body::after {
 .cr-details div { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; }
 .cr-details dt { color: var(--pale); font-weight: 600; }
 .cr-details dd { margin: 0; color: var(--encre); font-weight: 600; text-align: right; }
+
+/* Après l'envoi : ce qui va se passer (comme le suivi d'une commande) */
+.suite { margin: 22px auto 4px; max-width: 360px; text-align: left; }
+.suite-titre { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--pale); margin-bottom: 10px; }
+.suite ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.suite li { position: relative; display: flex; gap: 12px; padding-bottom: 16px; }
+.suite li:not(:last-child)::before { content: ''; position: absolute; left: 13px; top: 28px; bottom: 2px; width: 2px; background: var(--ligne); }
+.suite li i {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal;
+  font-size: 13px; font-weight: 700; background: var(--creux); color: var(--doux);
+}
+.suite li.fait i { background: var(--accent); color: #fff; }
+.suite li span { display: grid; gap: 1px; padding-top: 3px; }
+.suite li b { font-size: 15px; color: var(--encre); }
+.suite li small { font-size: 13.5px; color: var(--doux); }
+.suite li { animation: ouvrir .3s ease-out backwards; }
+.suite li:nth-child(2) { animation-delay: .12s; }
+.suite li:nth-child(3) { animation-delay: .24s; }
+@media (prefers-reduced-motion: reduce) { .suite li { animation: none; } }
