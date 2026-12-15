@@ -880,6 +880,8 @@ body[data-page="outils"] { padding-bottom: 24px; }
   position: fixed; top: 0; left: 0; bottom: 0; width: 100%; z-index: 2; pointer-events: none;
   will-change: transform; background: var(--fond); contain: layout;
 }
+/* Pendant le glissement entre onglets, le bouton + suit la page Explorer (voir piste dans app.js). */
+body.piste-active .bouton-ajouter { display: flex !important; transition: none; z-index: 3; }
 .piste-case { position: absolute; top: 0; bottom: 0; overflow: hidden; background: var(--fond); }
 .fantome-page {
   position: absolute; top: 0; left: 0; right: 0; max-width: 720px; margin: 0 auto; padding-inline: 20px;
@@ -968,5 +970,3 @@ html.change-style body, html.change-style body * { transition: background-color 
 #toast { max-width: calc(100vw - 32px); }
 #toast .toast-texte { overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .nav a.actif .ico-plein, .secoue { animation: none; } }
-/* Pendant le glissement entre onglets, le bouton + suit la page Explorer (voir piste dans app.js). */
-body.piste-active .bouton-ajouter { display: flex !important; transition: none; z-index: 3; }
