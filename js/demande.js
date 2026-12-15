@@ -9,7 +9,7 @@ tirerPourRecharger();
 import { TOUS_PAYS, NOM_EN, sansAccents } from './noms-pays.js';
 import { icone } from './icones.js';
 import * as premium from './premium.js';
-import { ENVIES, encoder, nuits } from './code-demande.js';
+import { ENVIES, encoder, nuits, OCCASIONS, RYTHMES, BUDGETS } from './code-demande.js';
 import { ideesPour, aDesIdees, traduireIdee } from './idees-pays.js';
 import * as pwa from './installer.js';
 import { CONTACT } from './contact.js';
@@ -110,8 +110,13 @@ const NB_ETAPES = 5;
 const TXT = {
   fr: {
     etapes: ['Destination', 'Dates', 'Style', 'Envies', 'Coordonnées'], voyageurs: 'Voyageurs',
-    titres: ['Destination', 'Dates et voyageurs', 'Style de voyage', 'Vos envies', 'Vos coordonnées'],
-    requis: 'Champ obligatoire', paysOuRegion: 'Pays ou région', introStyle: 'Il nous guide pour le choix des hébergements et le rythme du voyage.',
+    titres: ['Destination', 'Dates et voyageurs', 'Votre voyage idéal', 'Vos envies', 'Vos coordonnées'],
+    requis: 'Champ obligatoire', paysOuRegion: 'Pays ou région', introStyle: 'Ces réponses nous guident pour les hébergements, le rythme et les petites attentions.',
+    occasion: 'C’est pour quelle occasion ?', rythme: 'Votre rythme', budget: 'Budget par personne', budgetAide: 'Vols compris, en dollars canadiens. Pour viser juste dès la première proposition.',
+    bravo: { lune: 'Félicitations ! Nous prévoirons les petites attentions qui rendent une lune de miel inoubliable.', couple: 'Bel anniversaire ! Nous penserons aux moments à deux.', fete: 'Une belle occasion à fêter : nous prévoirons un moment spécial.', famille: 'Nous choisirons des endroits où petits et grands sont bien accueillis.' },
+    occasionMot: 'Occasion', rythmeMot: 'Rythme', budgetMot: 'Budget', parPers: 'par personne',
+    laSuite: 'La suite', suite: [['Nous lisons votre demande', 'Aujourd’hui'], ['Un appel de 15 minutes', 'Nous vous écrivons sous 12 heures pour le fixer'], ['Votre première proposition', 'Un itinéraire jour par jour, à ajuster ensemble']],
+    dureesRapides: [[7, '1 semaine'], [10, '10 jours'], [14, '2 semaines'], [21, '3 semaines']],
     errDestination: 'Choisissez au moins un pays ou une région.', errDuree: 'Indiquez la durée approximative du voyage.', errDatesPays: 'Choisissez les dates de chaque pays.', errStyle: 'Choisissez un style de voyage.', errNom: 'Indiquez votre nom.', errCourriel: 'Indiquez une adresse courriel valide.',
     etapeSur: (i, n) => `Étape ${i} sur ${n}`, facultatif: 'Facultatif', optionnel: 'facultatif',
     retour: 'Retour', continuer: 'Continuer', passer: 'Passer cette étape', envoyerDemande: 'Envoyer la demande', installer: 'Installer sur mon ordi',
@@ -156,7 +161,7 @@ const TXT = {
     nom: 'Nom complet', nomEx: '', courriel: 'Courriel', courrielEx: '',
     source: 'Comment nous avez-vous connus ?', sources: { instagram: 'Instagram', facebook: 'Facebook', google: 'Google', bouche: 'Bouche à oreille', courriel: 'Courriel ou appel', autre: 'Autre' },
     sourceAutre: 'Précisez', sourceAutreEx: 'Par exemple : un ami, un événement',
-    tel: 'Téléphone', message: 'Précisions', messageEx: 'Occasion spéciale, budget, rythme souhaité, besoins particuliers',
+    tel: 'Téléphone', message: 'Précisions', messageEx: 'Allergies, mobilité, ce que vous voulez éviter, une surprise à préparer…',
     introToi: 'Nous vous répondons sous 12 heures avec une première proposition, sans frais ni engagement.',
     ecrisNom: 'Écrivez votre nom pour que l’on sache à qui répondre', ecrisCourriel: 'Écrivez votre courriel ou votre téléphone pour recevoir la réponse',
     monVoyage: 'Demande de voyage', voyageursN: (n) => (n > 1 ? 'voyageurs' : 'voyageur'),
@@ -166,7 +171,7 @@ const TXT = {
     mesEnvies: 'Envies', aVoirCourt: 'À ne pas manquer',
     presque: 'Votre demande est prête', presqueTxt: 'Envoyez-la-nous avec un des boutons ci-dessous. Notre équipe vous répond avec une proposition d’itinéraire.',
     horsLigne: 'Pas de connexion', horsLigneTxt: 'Votre demande est gardée sur cet appareil. Elle partira toute seule dès le retour du réseau.',
-    envoiCours: 'Envoi de votre demande', envoyee: 'Demande envoyée', envoyeeTxt: 'Merci. Nous vous répondons sous 12 heures pour convenir d’un appel et vous présenter une première proposition.', echec: 'L’envoi automatique n’a pas fonctionné. Envoyez votre demande avec un de ces boutons.',
+    envoiCours: 'Envoi de votre demande', envoyee: 'Demande envoyée', envoyeeTxt: 'Merci ! Votre demande est entre bonnes mains.', echec: 'L’envoi automatique n’a pas fonctionné. Envoyez votre demande avec un de ces boutons.',
     parCourriel: 'Envoyer par courriel', parMessage: 'Envoyer par message', copier: 'Copier la demande',
     image: 'Enregistrer le résumé en image', imageAide: 'Pratique pour le montrer aux autres voyageurs.', modifier: 'Modifier mes réponses', nouvelle: 'Faire une autre demande',
     maxTitre: 'Vos demandes sont bien reçues', maxTxt: 'Vous nous avez déjà envoyé 2 demandes. Nous vous répondons sous 12 heures. Pour ajouter un détail, répondez simplement à notre message.', maxRetour: 'Revenir au formulaire',
@@ -177,8 +182,13 @@ const TXT = {
   },
   en: {
     etapes: ['Destination', 'Dates', 'Style', 'Interests', 'Contact'], voyageurs: 'Travellers',
-    titres: ['Destination', 'Dates and travellers', 'Travel style', 'Your interests', 'Your details'],
-    requis: 'Required field', paysOuRegion: 'Country or region', introStyle: 'It guides our choice of accommodation and the pace of your trip.',
+    titres: ['Destination', 'Dates and travellers', 'Your ideal trip', 'Your interests', 'Your details'],
+    requis: 'Required field', paysOuRegion: 'Country or region', introStyle: 'Your answers guide our choice of places to stay, the pace and the little touches.',
+    occasion: 'What’s the occasion?', rythme: 'Your pace', budget: 'Budget per person', budgetAide: 'Flights included, in Canadian dollars. So our first proposal hits the mark.',
+    bravo: { lune: 'Congratulations! We’ll plan the little touches that make a honeymoon unforgettable.', couple: 'Happy anniversary! We’ll plan some special moments for two.', fete: 'Something to celebrate: we’ll plan a special moment.', famille: 'We’ll pick places where kids and grown-ups feel welcome.' },
+    occasionMot: 'Occasion', rythmeMot: 'Pace', budgetMot: 'Budget', parPers: 'per person',
+    laSuite: 'What happens next', suite: [['We read your request', 'Today'], ['A 15-minute call', 'We’ll write within 12 hours to set it up'], ['Your first proposal', 'A day-by-day itinerary to adjust together']],
+    dureesRapides: [[7, '1 week'], [10, '10 days'], [14, '2 weeks'], [21, '3 weeks']],
     errDestination: 'Choose at least one country or region.', errDuree: 'Enter the approximate length of your trip.', errDatesPays: 'Choose the dates for each country.', errStyle: 'Choose a travel style.', errNom: 'Enter your name.', errCourriel: 'Enter a valid email address.',
     etapeSur: (i, n) => `Step ${i} of ${n}`, facultatif: 'Optional', optionnel: 'optional',
     retour: 'Back', continuer: 'Continue', passer: 'Skip this step', envoyerDemande: 'Send request', installer: 'Install on my computer',
@@ -223,7 +233,7 @@ const TXT = {
     nom: 'Full name', nomEx: '', courriel: 'Email', courrielEx: '',
     source: 'How did you hear about us?', sources: { instagram: 'Instagram', facebook: 'Facebook', google: 'Google', bouche: 'Word of mouth', courriel: 'Email or call', autre: 'Other' },
     sourceAutre: 'Please specify', sourceAutreEx: 'For example: a friend, an event',
-    tel: 'Phone', message: 'Additional details', messageEx: 'Special occasion, budget, preferred pace, specific needs',
+    tel: 'Phone', message: 'Additional details', messageEx: 'Allergies, mobility, things to avoid, a surprise to prepare…',
     introToi: 'We reply within 12 hours with a first proposal, free and with no commitment.',
     ecrisNom: 'Enter your name so we know who to reply to', ecrisCourriel: 'Enter your email or phone to receive our reply',
     monVoyage: 'Trip request', voyageursN: (n) => (n > 1 ? 'travellers' : 'traveller'),
@@ -233,7 +243,7 @@ const TXT = {
     mesEnvies: 'Interests', aVoirCourt: 'Not to miss',
     presque: 'Your request is ready', presqueTxt: 'Send it to us with one of the buttons below. Our team will reply with an itinerary proposal.',
     horsLigne: 'No connection', horsLigneTxt: 'Your request is saved on this device. It will be sent automatically as soon as you’re back online.',
-    envoiCours: 'Sending your request', envoyee: 'Request sent', envoyeeTxt: 'Thank you. We’ll get back to you within 12 hours to set up a call and share a first proposal.', echec: 'Automatic sending did not work. Please send your request with one of these buttons.',
+    envoiCours: 'Sending your request', envoyee: 'Request sent', envoyeeTxt: 'Thank you! Your request is in good hands.', echec: 'Automatic sending did not work. Please send your request with one of these buttons.',
     parCourriel: 'Send by email', parMessage: 'Send by message', copier: 'Copy the request',
     image: 'Save the summary as an image', imageAide: 'Handy to show the other travellers.', modifier: 'Edit my answers', nouvelle: 'Start a new request',
     maxTitre: 'Your requests have been received', maxTxt: 'You have already sent us 2 requests. We’ll get back to you within 12 hours. To add a detail, simply reply to our message.', maxRetour: 'Back to the form',
@@ -261,7 +271,7 @@ const vide = () => ({
   f: 'demande', v: 3, langue: langueParam || (/^fr/i.test(navigator.language || 'fr') ? 'fr' : 'en'),
   pays: [], regions: [],
   mode: 'total', duree: 0, plage: '', depart: '', mois: '', repartition: '',
-  adultes: 2, enfants: 0, agesEnfants: '', voyageurs: 2, style: '',
+  adultes: 2, enfants: 0, agesEnfants: '', voyageurs: 2, style: '', occasion: '', rythme: '', budget: '',
   envies: {}, idees: {}, incontournable: '',
   nom: '', courriel: '', telephone: '', message: '', source: '', sourceAutre: '',
 });
@@ -686,6 +696,7 @@ function etapeDates(zone) {
   };
   zone.oninput = (ev) => {
     if (ev.target.id === 'repartition') { d.repartition = ev.target.value; garder(); }
+    if (ev.target.id === 'ages-enfants') { d.agesEnfants = ev.target.value; garder(); }
     const cle = ev.target.dataset.nombre;
     if (cle && ev.target.value !== '') { changerVoyageurs(cle, parseInt(ev.target.value, 10)); majBas(); }
     if (ev.target.id === 'duree-libre') {
@@ -732,6 +743,7 @@ function datesTotal(zone) {
     </div>
     <div><p class="petit-titre premier">${t().voyageurs} ${REQUIS}</p>${blocVoyageurs()}</div>
     </div>
+    <div class="puces duree-rapide" role="group" aria-label="${esc(t().combien)}">${t().dureesRapides.map(([j, nom]) => `<button type="button" class="puce douce ${n === j ? 'choisie' : ''}" data-duree-fixe="${j}" aria-pressed="${n === j}">${esc(nom)}</button>`).join('')}</div>
     <p class="petit-titre">${voirCalendrier ? t().depart : t().quand}</p>
     ${voirCalendrier ? `
     <div class="choix-dates une" style="--c:${coul(0)}">
@@ -755,6 +767,7 @@ function datesTotal(zone) {
 function clicTotal(b) {
   // + et − partent de 10 jours (montré en pâle tant que rien n'est choisi) : + donne 11, − donne 9.
   if (b.dataset.duree) { d.duree = borne((d.duree || DUREE_DEFAUT) + +b.dataset.duree, 1, 365); d.plage = ''; }
+  else if (b.dataset.dureeFixe) { d.duree = +b.dataset.dureeFixe; d.plage = ''; }
   else if (b.dataset.choixMois) { d.mois = d.mois === b.dataset.choixMois ? '' : b.dataset.choixMois; d.depart = ''; }
   else if (b.dataset.effacer != null) d.depart = '';
   else if (b.dataset.jour) { d.depart = d.depart === b.dataset.jour ? '' : b.dataset.jour; d.mois = d.depart ? moisDe(d.depart) : d.mois; }
@@ -814,6 +827,7 @@ const blocVoyageurs = () => `
   <div class="voyageurs-mini">
     <div class="vm-ligne"><span>${t().adultes}</span>${compteur('adultes', d.adultes, 1, 30, t().adultes)}</div>
     <div class="vm-ligne"><span>${t().enfants}<small>${t().enfantsAide}</small></span>${compteur('enfants', d.enfants, 0, 20, t().enfants)}</div>
+    ${d.enfants ? `<label class="vm-ages"><span>${t().agesEnfants}</span><input id="ages-enfants" value="${esc(d.agesEnfants)}" maxlength="60" inputmode="text" placeholder="${esc(t().agesEx)}"></label>` : ''}
   </div>`;
 function changerVoyageurs(cle, v) {
   if (cle === 'adultes') d.adultes = borne(v, 1, 30);
@@ -825,28 +839,58 @@ function changerVoyageurs(cle, v) {
   return true;
 }
 
-// ---------- 3. Style de voyage ----------
+// ---------- 3. Votre voyage idéal : occasion, style, rythme, budget ----------
+// Seul le style est obligatoire. L'occasion et le budget sont les deux questions qu'une agence
+// de luxe pose toujours : sans elles, la première proposition tombe souvent à côté.
+const libelle = (rangee) => (d.langue === 'en' ? rangee[2] : rangee[1]);
+const choixTexte = (liste, cle) => { const r = liste.find(([k]) => k === cle); return r ? libelle(r) : ''; };
+// Les petits messages ne s'animent que lorsqu'ils changent (pas à chaque toucher ailleurs).
+let dejaVu = { bravo: '', style: '' };
 function etapeStyle(zone) {
   const dessiner = () => {
+    const neuf = { bravo: d.occasion !== dejaVu.bravo, style: d.style !== dejaVu.style };
+    dejaVu = { bravo: d.occasion, style: d.style };
     zone.innerHTML = `
       <p class="intro">${t().introStyle}</p>
-      <p class="petit-titre premier">${t().style} ${REQUIS}</p>
+      <p class="petit-titre premier">${t().occasion} <span class="facultatif">${t().optionnel}</span></p>
+      <div class="puces occasions" role="radiogroup" aria-label="${esc(t().occasion)}">${OCCASIONS.map((o) => `
+        <button type="button" class="puce ${d.occasion === o[0] ? 'choisie' : ''}" data-occasion="${o[0]}" role="radio" aria-checked="${d.occasion === o[0]}">${icone(o[3], { taille: 16 })}${esc(libelle(o))}</button>`).join('')}</div>
+      ${t().bravo[d.occasion] ? `<p class="bravo ${neuf.bravo ? 'nouveau' : ''}" role="status">${icone('sparkles', { taille: 16 })}<span>${esc(t().bravo[d.occasion])}</span></p>` : ''}
+      <p class="petit-titre">${t().style} ${REQUIS}</p>
       <div class="styles">${STYLES.map(([k, ico, prix]) => `
         <button class="style-carte ${d.style === k ? 'choisi' : ''}" data-style="${k}" aria-pressed="${d.style === k}">
           ${icone(ico, { taille: 22 })}<b>${t().styles[k]}</b><small>${prix}</small>
         </button>`).join('')}</div>
-      ${d.style && !voirStyles ? `<p class="style-court">${t().stylesCourt[d.style]}</p>` : ''}
+      ${d.style && !voirStyles ? `<p class="style-court ${neuf.style ? 'nouveau' : ''}">${t().stylesCourt[d.style]}</p>` : ''}
       <button class="lien-mode" id="savoir" aria-expanded="${voirStyles}">${voirStyles ? t().masquer : t().enSavoirPlus}</button>
-      ${voirStyles ? `<dl class="styles-info">${STYLES.map(([k, ico]) => `<div class="${d.style === k ? 'choisi' : ''}"><dt>${icone(ico, { taille: 16 })} ${t().styles[k]}</dt><dd><ul>${t().stylesTxt[k].map(([e, v]) => `<li><span>${e}</span>${v}</li>`).join('')}</ul></dd></div>`).join('')}</dl>` : ''}`;
+      ${voirStyles ? `<dl class="styles-info">${STYLES.map(([k, ico]) => `<div class="${d.style === k ? 'choisi' : ''}"><dt>${icone(ico, { taille: 16 })} ${t().styles[k]}</dt><dd><ul>${t().stylesTxt[k].map(([e, v]) => `<li><span>${e}</span>${v}</li>`).join('')}</ul></dd></div>`).join('')}</dl>` : ''}
+      <p class="petit-titre">${t().rythme} <span class="facultatif">${t().optionnel}</span></p>
+      <div class="rythmes" role="radiogroup" aria-label="${esc(t().rythme)}">${RYTHMES.map((r, i) => `
+        <button type="button" class="rythme ${d.rythme === r[0] ? 'choisi' : ''}" data-rythme="${r[0]}" role="radio" aria-checked="${d.rythme === r[0]}">
+          <span class="rythme-points" aria-hidden="true">${[0, 1, 2].map((k) => `<i class="${k <= i ? 'plein' : ''}"></i>`).join('')}</span>
+          <b>${esc(libelle(r))}</b><small>${esc(d.langue === 'en' ? r[4] : r[3])}</small>
+        </button>`).join('')}</div>
+      <p class="petit-titre">${t().budget} <span class="facultatif">${t().optionnel}</span></p>
+      <p class="doux aide-budget">${t().budgetAide}</p>
+      <div class="puces budgets" role="radiogroup" aria-label="${esc(t().budget)}">${BUDGETS.map((b) => `
+        <button type="button" class="puce douce ${d.budget === b[0] ? 'choisie' : ''}" data-budget="${b[0]}" role="radio" aria-checked="${d.budget === b[0]}">${esc(libelle(b))}</button>`).join('')}</div>`;
   };
   dessiner();
   zone.onclick = (ev) => {
     const b = ev.target.closest('button');
     if (!b) return;
-    if (b.dataset.style) { d.style = d.style === b.dataset.style ? '' : b.dataset.style; garder(); }
+    if (b.dataset.style) d.style = d.style === b.dataset.style ? '' : b.dataset.style;
+    else if (b.dataset.occasion) {
+      d.occasion = d.occasion === b.dataset.occasion ? '' : b.dataset.occasion;
+    } else if (b.dataset.rythme) d.rythme = d.rythme === b.dataset.rythme ? '' : b.dataset.rythme;
+    else if (b.dataset.budget) d.budget = d.budget === b.dataset.budget ? '' : b.dataset.budget;
     else if (b.id === 'savoir') voirStyles = !voirStyles;
     else return;
+    garder();
+    // Redessiner sans faire sauter la page.
+    const y = window.scrollY;
     dessiner();
+    if (window.scrollY !== y) window.scrollTo(0, y);
     majBas();
   };
 }
@@ -975,6 +1019,12 @@ function sousTitreDates() {
   if (d.mode === 'total' && d.mois) return t().departLe(nomMois(d.mois));
   return t().datesAVoir;
 }
+// Occasion, rythme et budget, en petites lignes « Étiquette : valeur » (seulement ce qui est rempli).
+const detailsVoyage = () => [
+  d.occasion ? [t().occasionMot, choixTexte(OCCASIONS, d.occasion)] : null,
+  d.rythme ? [t().rythmeMot, choixTexte(RYTHMES, d.rythme)] : null,
+  d.budget ? [t().budgetMot, d.budget === 'inconnu' ? choixTexte(BUDGETS, d.budget) : `${choixTexte(BUDGETS, d.budget)} ${t().parPers}`] : null,
+].filter(Boolean);
 const texteVoyageurs = () => [t().adultesN(d.adultes), d.enfants ? t().enfantsN(d.enfants) : ''].filter(Boolean).join(', ');
 const enviesChoisies = () => ENVIES.filter(([k]) => d.envies[k]).map(([k, nom, ico]) => ({ k, nom: nomEnvie(k, nom), ico, n: d.envies[k], idees: (d.idees[k] || []).map((x) => traduireIdee(x, d.langue)) }));
 const incontournables = () => [
@@ -1007,6 +1057,7 @@ function carteResume() {
       </ol>` : ''}
       ${d.mode === 'total' && d.pays.length > 1 ? `<p class="cr-note">${esc(d.repartition.trim() || t().jeTeLaisse)}</p>` : ''}
       <div class="cr-bloc"><p class="cr-titre">${t().voyageurs}</p><p class="cr-inc">${esc(texteVoyageurs())}${d.enfants && d.agesEnfants.trim() ? ` (${esc(d.agesEnfants.trim())})` : ''}</p></div>
+      ${detailsVoyage().length ? `<div class="cr-bloc"><dl class="cr-details">${detailsVoyage().map(([e, v]) => `<div><dt>${esc(e)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>` : ''}
       ${envies.length ? `<div class="cr-bloc"><p class="cr-titre">${t().mesEnvies}</p><div class="cr-envies">${envies.map((e) => `<span>${icone(e.ico, { taille: 15 })}${esc(e.nom)}<b>${e.n}</b></span>`).join('')}</div>
         ${envies.some((e) => e.idees.length) ? `<ul class="cr-idees">${envies.flatMap((e) => e.idees).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>` : ''}
       ${inc.length ? `<div class="cr-bloc"><p class="cr-titre">${t().aVoirCourt}</p>${inc.map((x) => `<p class="cr-inc">${x.nom ? `<b>${esc(x.nom)}</b> ` : ''}${esc(x.txt)}</p>`).join('')}</div>` : ''}
@@ -1092,6 +1143,7 @@ async function imageResume() {
 
   titreBloc(t().voyageurs);
   paragraphe(`${texteVoyageurs()}${d.enfants && d.agesEnfants.trim() ? ` (${d.agesEnfants.trim()})` : ''}`, '#1d1b19');
+  detailsVoyage().forEach(([e, v]) => { titreBloc(e); paragraphe(v, '#1d1b19'); });
 
   // Les envies, en petites étiquettes avec le nombre dans un rond
   const envies = enviesChoisies();
@@ -1165,6 +1217,7 @@ function texteMessage(lien) {
   }
   lignes.push(`- ${texteVoyageurs()}${d.enfants && d.agesEnfants.trim() ? ` (${d.agesEnfants.trim()})` : ''}`);
   if (d.style) lignes.push(`- ${t().style}${dp} ${t().styles[d.style]}`);
+  detailsVoyage().forEach(([e, v]) => lignes.push(`- ${e}${dp} ${v}`));
   const envies = enviesChoisies();
   if (envies.length) lignes.push(`- ${t().mesEnvies}${dp} ${envies.map((e) => e.nom).join(', ')}`);
   if (d.source && t().sources[d.source]) lignes.push(`- ${t().source}${dp} ${t().sources[d.source]}${d.source === 'autre' && d.sourceAutre?.trim() ? ` (${d.sourceAutre.trim()})` : ''}`);
@@ -1193,7 +1246,8 @@ async function alerter(suspect = '') {
   const ou = d.pays.length ? d.pays.map((x) => x.nom).join(', ') : d.regions.join(', ') || 'destination à définir';
   const jours = totalJours();
   const n = totalVoyageurs();
-  const texte = `${ou}${jours ? ` · ${jours} jours` : ''} · ${n} voyageur${n > 1 ? 's' : ''} · touche pour l'ouvrir`;
+  const occ = OCCASIONS.find(([k]) => k === d.occasion)?.[1] || '';
+  const texte = `${occ ? `${occ} · ` : ''}${ou}${jours ? ` · ${jours} jours` : ''} · ${n} voyageur${n > 1 ? 's' : ''} · touche pour l'ouvrir`;
   const voir = new URL('./#/demandes', location.href).href;
   const actions = [`view, Voir la demande, ${voir}`, 'view, Mon agenda, https://calendar.google.com/calendar/r/week'].join('; ');
   const q = new URLSearchParams({
@@ -1294,7 +1348,7 @@ async function envoyer() {
       <header class="haut">${enTete(null)}</header>
       <section class="merci ${etat}">
         <span class="merci-ico">${etat === 'envoi' ? '<i class="roue"></i>' : icone(etat === 'ok' ? 'check' : etat === 'attente' ? 'wifi-off' : 'send', { taille: 30, epaisseur: 2.4 })}</span>
-        ${etat === 'envoi' ? `<h1>${t().envoiCours}</h1>` : etat === 'attente' ? `<h1>${t().horsLigne}</h1><p>${t().horsLigneTxt}</p>` : etat === 'ok' ? `<h1>${t().envoyee}</h1><p>${t().envoyeeTxt}</p>` : `<h1>${t().presque}</h1><p>${POUR ? t().echec : t().presqueTxt}</p>`}
+        ${etat === 'envoi' ? `<h1>${t().envoiCours}</h1>` : etat === 'attente' ? `<h1>${t().horsLigne}</h1><p>${t().horsLigneTxt}</p>` : etat === 'ok' ? `<h1>${t().envoyee}</h1><p>${t().envoyeeTxt}</p><div class="suite"><p class="suite-titre">${t().laSuite}</p><ol>${t().suite.map(([titre, quand], i) => `<li class="${i ? '' : 'fait'}"><i>${i ? i + 1 : icone('check', { taille: 14, epaisseur: 3 })}</i><span><b>${titre}</b><small>${quand}</small></span></li>`).join('')}</ol></div>` : `<h1>${t().presque}</h1><p>${POUR ? t().echec : t().presqueTxt}</p>`}
         ${etat === 'manuel' ? `        <div class="boutons-envoi">
           ${POUR ? `<a class="bouton" href="mailto:${encodeURIComponent(POUR)}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(texte)}">${icone('mail', { taille: 18 })} ${t().parCourriel}</a>` : ''}
           ${TEL ? `<a class="bouton ${POUR ? 'secondaire' : ''}" href="sms:${TEL}?&body=${encodeURIComponent(texte)}">${icone('message-circle', { taille: 18 })} ${t().parMessage}</a>`

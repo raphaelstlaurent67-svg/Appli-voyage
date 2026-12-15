@@ -13,6 +13,32 @@ export const ENVIES = [
   ['detente', 'Détente', 'sun', 'Plage, spa, sources chaudes, journées tranquilles'],
 ];
 
+// Occasion du voyage, rythme et budget (facultatifs). [clé, français, anglais, icône]
+// L'occasion est la première chose qu'une agence de luxe demande : une lune de miel ne se planifie pas comme un voyage entre amis.
+export const OCCASIONS = [
+  ['lune', 'Lune de miel', 'Honeymoon', 'heart'],
+  ['couple', 'Anniversaire', 'Anniversary', 'wine'],
+  ['fete', 'Grande fête', 'Big celebration', 'gift'],
+  ['famille', 'En famille', 'Family trip', 'baby'],
+  ['amis', 'Entre amis', 'With friends', 'users'],
+  ['solo', 'En solo', 'Solo trip', 'user'],
+];
+export const RYTHMES = [
+  ['doux', 'Tranquille', 'Relaxed', 'Une ou deux activités par jour, du temps libre', 'One or two things a day, free time'],
+  ['equilibre', 'Équilibré', 'Balanced', 'Un bon mélange de découvertes et de repos', 'A good mix of discovery and rest'],
+  ['rempli', 'Bien rempli', 'Full', 'Voir le plus de choses possible', 'See as much as possible'],
+];
+// Budget par personne, vols compris, en dollars canadiens.
+export const BUDGETS = [
+  ['b1', 'Moins de 2 500 $', 'Under $2,500'],
+  ['b2', '2 500 à 5 000 $', '$2,500 to $5,000'],
+  ['b3', '5 000 à 10 000 $', '$5,000 to $10,000'],
+  ['b4', '10 000 $ et plus', '$10,000 and up'],
+  ['inconnu', 'Je ne sais pas encore', 'Not sure yet'],
+];
+// Nom français d'un choix (pour l'appli et le Studio de Raph).
+export const nomChoix = (liste, cle) => liste.find(([k]) => k === cle)?.[1] || '';
+
 const versBase64Url = (octets) => {
   let s = '';
   for (let i = 0; i < octets.length; i += 0x8000) s += String.fromCharCode(...octets.subarray(i, i + 0x8000));

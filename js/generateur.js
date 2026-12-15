@@ -9,7 +9,7 @@ import * as db from './db.js';
 import { icone, iconeCat } from './icones.js';
 import * as sync from './sync.js';
 import * as pwa from './installer.js';
-import { ENVIES, decoder, extraireCode, nuits } from './code-demande.js';
+import { ENVIES, decoder, extraireCode, nuits, OCCASIONS, RYTHMES, BUDGETS, nomChoix } from './code-demande.js';
 import { distanceM } from './exif.js';
 import * as verif from './verification.js';
 import { lienClient, formatHeure, choixRetenus, endroitsChoisis, GROUPES_CHOIX, estEnvoye } from './carnet-commun.js';
@@ -582,13 +582,23 @@ const htmlIncontournables = (d) => {
   return inc.length || general ? `<ul class="liste-simple">${general ? `<li>${esc(general)}</li>` : ''}${inc.map((p) => `<li><b>${esc(p.nom)} :</b> ${esc(p.incontournable)}</li>`).join('')}</ul>` : '<p class="aide">Rien de précis.</p>';
 };
 
+// Occasion, rythme et budget : ce qui change le plus la première proposition.
+const htmlProfilDemande = (d) => {
+  const l = [
+    d.occasion ? ['Occasion', nomChoix(OCCASIONS, d.occasion)] : null,
+    d.rythme ? ['Rythme', nomChoix(RYTHMES, d.rythme)] : null,
+    d.budget ? ['Budget', d.budget === 'inconnu' ? 'Ne sait pas encore' : `${nomChoix(BUDGETS, d.budget)} / pers., vols compris`] : null,
+  ].filter(Boolean);
+  return l.length ? `<p class="mini-titre">Son profil</p><ul class="liste-simple">${l.map(([e, v]) => `<li><b>${esc(e)} :</b> ${esc(v)}</li>`).join('')}</ul>` : '';
+};
+
 function htmlDemandeVoyage(v) {
   const d = v.demande;
   return `
-    <summary>${icone('inbox', { taille: 16 })}<b>Ce que veut le client</b><span class="aide">${[esc(d.nom), esc(voyageursDemande(d)), esc(NOM_STYLE[d.style] || ''), langueDemande(d), `demande du ${esc(dateCourte(d.envoyeLe))}`].filter(Boolean).join(', ')}</span>${icone('chevron-down', { taille: 16, classe: 'chevron' })}</summary>
+    <summary>${icone('inbox', { taille: 16 })}<b>Ce que veut le client</b><span class="aide">${[esc(d.nom), esc(nomChoix(OCCASIONS, d.occasion)), esc(voyageursDemande(d)), esc(NOM_STYLE[d.style] || ''), langueDemande(d), `demande du ${esc(dateCourte(d.envoyeLe))}`].filter(Boolean).join(', ')}</span>${icone('chevron-down', { taille: 16, classe: 'chevron' })}</summary>
     <div class="demande-grille">
       <div><p class="mini-titre">Envies <small>prévu / voulu</small></p>${htmlEnvies(d, prevusParCategorie(v))}</div>
-      <div><p class="mini-titre">À voir absolument</p>${htmlIncontournables(d)}
+      <div>${htmlProfilDemande(d)}<p class="mini-titre">À voir absolument</p>${htmlIncontournables(d)}
         ${d.message ? `<p class="mini-titre">Son message</p><p class="message-client">${esc(d.message)}</p>` : ''}</div>
       <div><p class="mini-titre">Ses dates</p>${htmlDatesDemande(d)}
         <p class="mini-titre">Le joindre</p><div class="contact-client">${htmlContact(d) || '<span class="aide">—</span>'}</div></div>
@@ -612,6 +622,9 @@ async function creerDepuisDemande(d) {
     d.telephone ? `Téléphone : ${d.telephone}` : '',
     d.langue === 'en' ? 'Le client a rempli la fiche en anglais.' : '',
     `Voyageurs : ${voyageursDemande(d)}.`,
+    d.occasion ? `Occasion : ${nomChoix(OCCASIONS, d.occasion)}.` : '',
+    d.rythme ? `Rythme : ${nomChoix(RYTHMES, d.rythme)}.` : '',
+    d.budget && d.budget !== 'inconnu' ? `Budget : ${nomChoix(BUDGETS, d.budget)} par personne, vols compris.` : '',
     !d.pays.length ? `${destinationDemande(d)}. À toi de lui proposer des pays.` : '',
     d.mode === 'total' && !d.depart && d.mois ? `Départ souhaité : ${moisDemande(d)}.` : '',
     !d.style ? 'Style de voyage pas choisi (Confort mis par défaut).' : '',
@@ -636,7 +649,7 @@ async function pageDemande(code) {
   const existe = voyageDeDemande(d);
   const total = joursDemande(d);
   app.innerHTML = `
-    ${entete(`Demande de ${esc(d.nom)}`, `${esc(destinationDemande(d))}, ${[total ? pluriel(total, 'jour') : '', esc(voyageursDemande(d)), esc(NOM_STYLE[d.style] || ''), langueDemande(d)].filter(Boolean).join(', ')}`,
+    ${entete(`Demande de ${esc(d.nom)}`, `${esc(destinationDemande(d))}, ${[esc(nomChoix(OCCASIONS, d.occasion)), total ? pluriel(total, 'jour') : '', esc(voyageursDemande(d)), esc(NOM_STYLE[d.style] || ''), langueDemande(d)].filter(Boolean).join(', ')}`,
       existe ? `<a class="btn" href="#/voyage/${esc(existe.id)}">${icone('route', { taille: 15 })} Ouvrir le voyage</a>` : `<button class="btn" id="creer">${icone('plus', { taille: 15 })} Créer le voyage</button>`)}
     ${existe ? `<div class="encart"><span class="rond-ico">${icone('check', { taille: 18 })}</span><div><b>Le voyage existe déjà</b><p>Tu as déjà créé « ${esc(existe.titre)} » à partir de cette demande.</p></div><a class="btn" href="#/voyage/${esc(existe.id)}">Ouvrir</a></div>`
       : `<div class="encart"><span class="rond-ico">${icone('inbox', { taille: 18 })}</span><div><b>Nouvelle demande</b><p>Clique sur « Créer le voyage » : les pays, les jours et les envies du client y seront déjà. Tu n'auras qu'à choisir les villes et les endroits.</p></div><button class="btn" id="creer2">Créer le voyage</button></div>`}
@@ -644,6 +657,7 @@ async function pageDemande(code) {
       <section class="panel">
         <div class="panel-tete"><h3>Ses dates</h3></div>
         ${htmlDatesDemande(d, true)}
+        ${htmlProfilDemande(d)}
         <p class="mini-titre">Le joindre</p><div class="contact-client">${htmlContact(d) || '<span class="aide">—</span>'}</div>
       </section>
       <section class="panel">
@@ -1021,7 +1035,7 @@ async function pageFicheClient(id) {
     </div>
     ${d ? `<section class="panel">
       <div class="panel-tete"><h3>${icone('inbox', { taille: 15 })} Sa demande</h3><span class="aide">reçue le ${esc(dateCourte(d.envoyeLe || l?.recuLe))}</span></div>
-      <p><b>${esc(destinationDemande(d))}</b>, ${[joursDemande(d) ? pluriel(joursDemande(d), 'jour') : '', voyageursDemande(d), NOM_STYLE[d.style] || ''].filter(Boolean).map(esc).join(', ')}</p>
+      <p><b>${esc(destinationDemande(d))}</b>, ${[nomChoix(OCCASIONS, d.occasion), joursDemande(d) ? pluriel(joursDemande(d), 'jour') : '', voyageursDemande(d), NOM_STYLE[d.style] || ''].filter(Boolean).map(esc).join(', ')}</p>
       ${d.message ? `<p class="message-client">${esc(d.message)}</p>` : ''}
       ${l?.code ? `<a class="btn ghost sm" href="#/demande/${esc(l.code)}">${icone('eye', { taille: 14 })} Voir toute la demande</a>` : ''}
     </section>` : ''}`;
