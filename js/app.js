@@ -1905,7 +1905,7 @@ async function resumesDemandes(liens) {
       const d = await decoder(l.code);
       const ou = d.pays?.length ? d.pays.map((p) => p.nom).join(', ') : 'Destination à décider';
       const jours = d.mode === 'total' ? d.duree || 0 : (d.pays || []).reduce((n, p) => n + nuitsEntre(p.debut, p.fin), 0);
-      infos.set(l.id, { texte: [ou, jours ? plur(jours, 'jour') : ''].filter(Boolean).join(' · '), courriel: String(d.courriel || l.courriel || '').trim().toLowerCase() });
+      infos.set(l.id, { texte: [ou, jours ? plur(jours, 'jour') : ''].filter(Boolean).join(' · '), courriel: String(d.courriel || l.courriel || '').trim().toLowerCase(), occasion: nomChoix(OCCASIONS, d.occasion), luxe: d.style === 'luxe' });
     } catch (_) { /* illisible : la ligne garde juste le nom */ }
   }
   // Même courriel : la plus ancienne est la 1re, la suivante est marquée « 2e demande ».
@@ -1927,7 +1927,7 @@ async function ongletDemandes(zone, liens) {
       ${liens.map((l) => { const [cl, txt] = etatLien(l); return `
         <li><a class="ligne-demande" href="#/demande/${esc(l.id)}" data-id="${esc(l.id)}">
           <span class="carnet-avatar ${l.code ? '' : 'avatar-pale'}">${l.code ? esc((l.nom || l.client || '?').charAt(0).toUpperCase()) : icone('send', { taille: 18 })}</span>
-          <span class="carnet-txt"><b>${esc(l.nom || l.client || 'Sans nom')}</b><small>${esc([resumes.get(l.id)?.texte || (l.code ? '' : 'Lien envoyé'), dateCourte(l.recuLe || l.creeLe)].filter(Boolean).join(' · '))}</small>${resumes.get(l.id)?.rang || l.suspect || l.essai ? `<span class="puces-demande">${resumes.get(l.id)?.rang ? `<i>${resumes.get(l.id).rang}e demande</i>` : ''}${l.essai ? '<i>Essai</i>' : ''}${l.suspect ? '<i class="a-verifier">À vérifier</i>' : ''}</span>` : ''}</span>
+          <span class="carnet-txt"><b>${esc(l.nom || l.client || 'Sans nom')}</b><small>${esc([resumes.get(l.id)?.texte || (l.code ? '' : 'Lien envoyé'), dateCourte(l.recuLe || l.creeLe)].filter(Boolean).join(' · '))}</small>${resumes.get(l.id)?.rang || resumes.get(l.id)?.occasion || resumes.get(l.id)?.luxe || l.suspect || l.essai ? `<span class="puces-demande">${resumes.get(l.id)?.occasion ? `<i class="occasion">${esc(resumes.get(l.id).occasion)}</i>` : ''}${resumes.get(l.id)?.luxe ? '<i class="luxe">Luxe</i>' : ''}${resumes.get(l.id)?.rang ? `<i>${resumes.get(l.id).rang}e demande</i>` : ''}${l.essai ? '<i>Essai</i>' : ''}${l.suspect ? '<i class="a-verifier">À vérifier</i>' : ''}</span>` : ''}</span>
           <span class="etat-lien ${cl}">${txt}</span>
           ${icone('chevron-right', { taille: 18 })}
         </a></li>`; }).join('')}
