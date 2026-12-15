@@ -13,7 +13,7 @@
   --titre: 'Newsreader', Georgia, 'Times New Roman', serif;
   --encre: #1d1b19;
   --doux: #66605a;
-  --pale: #9d968e;
+  --pale: #77706a; /* assez foncé pour se lire (contraste 4,5:1) */
   --ligne: #e8e2da;
   --ligne-forte: #d6cfc6;
   --fond: #faf8f5;

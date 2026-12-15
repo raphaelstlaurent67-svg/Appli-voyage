@@ -441,9 +441,9 @@ function enTete(etapeIci) {
       </div>
     </div>
     ${etapeIci == null ? '' : `
-    <div class="progres" role="progressbar" aria-valuemin="1" aria-valuemax="${NB_ETAPES}" aria-valuenow="${etapeIci + 1}" aria-label="${esc(t().etapeSur(etapeIci + 1, NB_ETAPES))}">
-      ${t().etapes.map((e, i) => `<button type="button" class="${i < etapeIci ? 'fait' : i === etapeIci ? 'ici' : ''}" data-aller="${i}" ${i === etapeIci ? 'aria-current="step"' : ''}><i></i><span>${e}</span></button>`).join('')}
-    </div>
+    <nav class="progres" aria-label="${esc(t().etapeSur(etapeIci + 1, NB_ETAPES))}">
+      ${t().etapes.map((e, i) => `<button type="button" class="${i < etapeIci ? 'fait' : i === etapeIci ? 'ici' : ''}" data-aller="${i}" aria-label="${esc(e)}" ${i === etapeIci ? 'aria-current="step"' : ''}><i></i><span>${e}</span></button>`).join('')}
+    </nav>
     ${prenomClient && etapeIci === 0 ? `<p class="bonjour">${t().bonjour(esc(prenomClient))}</p>` : ''}
     <p class="etape-sur">${t().etapeSur(etapeIci + 1, NB_ETAPES)}</p>
     <h1>${t().titres[etapeIci]}</h1>`}`;
@@ -489,13 +489,36 @@ function rendre() {
   majDecor();
 }
 
+// Bouton Retour du téléphone (ou glisser depuis le bord) : il recule d'une étape
+// au lieu de quitter le questionnaire, comme dans les grandes applis.
+// Chaque étape où l'on avance ajoute une entrée dans l'historique ; reculer avec le
+// bouton de la page revient sur cette entrée quand c'est l'étape d'avant.
+function noterEtape(avant, nouvelle) {
+  try {
+    if (nouvelle > avant) history.pushState({ etape: nouvelle, avant }, '');
+    else history.replaceState({ etape: nouvelle }, '');
+  } catch (_) { /* historique indisponible : pas grave */ }
+}
+window.addEventListener('popstate', (ev) => {
+  const e = ev.state?.etape;
+  if (typeof e !== 'number' || e === etape || e < 0 || e >= NB_ETAPES || d.envoyeLe) return;
+  etape = e;
+  if (etape === 1) { paysActif = Math.max(0, d.pays.findIndex((p) => !p.fin)); moisAffiche = null; }
+  garder();
+  rendre();
+  window.scrollTo(0, 0);
+});
+
 function allerA(i) {
   if (i === etape || i < 0 || i >= NB_ETAPES) return;
+  // Reculer d'une étape avec le bouton de la page = même chose que le Retour du téléphone.
+  if (i < etape && history.state?.etape === etape && history.state?.avant === i) { history.back(); return; }
   // On peut revenir en arrière librement ; pour avancer par la barre d'étapes, celles d'avant doivent être remplies.
   if (i > etape && !MODE_TEST) {
     if (!verifierEtape()) return;
     for (let k = etape + 1; k < i; k++) if (!etapeValide(k)) { i = k; break; }
   }
+  noterEtape(etape, i);
   etape = i;
   if (etape === 1) { paysActif = Math.max(0, d.pays.findIndex((p) => !p.fin)); moisAffiche = null; }
   garder();
@@ -971,14 +994,14 @@ function etapeEnvies(zone) {
 function etapeToi(zone) {
   zone.innerHTML = `
     <p class="intro">${t().introToi}</p>
-    <label class="champ"><span>${t().nom} ${REQUIS}</span><input data-champ="nom" value="${esc(d.nom)}" autocomplete="name" placeholder="${esc(t().nomEx)}"></label>
+    <label class="champ"><span>${t().nom} ${REQUIS}</span><input data-champ="nom" value="${esc(d.nom)}" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="${esc(t().nomEx)}"></label>
     <input id="ref-x7" name="ref-x7" type="text" tabindex="-1" autocomplete="off" data-lpignore="true" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
-    <label class="champ"><span>${t().courriel} ${REQUIS}</span><input data-champ="courriel" type="email" inputmode="email" value="${esc(d.courriel)}" autocomplete="email" placeholder="${esc(t().courrielEx)}"></label>
-    <label class="champ"><span>${t().tel}</span><input data-champ="telephone" type="tel" value="${esc(d.telephone)}" autocomplete="tel"></label>
+    <label class="champ"><span>${t().courriel} ${REQUIS}</span><input data-champ="courriel" type="email" inputmode="email" value="${esc(d.courriel)}" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" placeholder="${esc(t().courrielEx)}"></label>
+    <label class="champ"><span>${t().tel}</span><input data-champ="telephone" type="tel" value="${esc(d.telephone)}" autocomplete="tel" enterkeyhint="next"></label>
     <label class="champ"><span>${t().message}</span><textarea data-champ="message" rows="3" placeholder="${esc(t().messageEx)}">${esc(d.message)}</textarea></label>
     <p class="petit-titre">${t().source}</p>
     <div class="grille-sources" role="radiogroup">${Object.entries(t().sources).map(([k, nom]) => `<button type="button" class="${d.source === k ? 'choisi' : ''}" data-source="${k}" role="radio" aria-checked="${d.source === k}">${esc(nom)}</button>`).join('')}</div>
-    <label class="champ source-autre" ${d.source === 'autre' ? '' : 'hidden'}><span class="vh">${t().sourceAutre}</span><input data-champ="sourceAutre" value="${esc(d.sourceAutre || '')}" maxlength="120" placeholder="${esc(t().sourceAutreEx)}"></label>
+    <label class="champ source-autre" ${d.source === 'autre' ? '' : 'hidden'}><span class="vh">${t().sourceAutre}</span><input data-champ="sourceAutre" value="${esc(d.sourceAutre || '')}" maxlength="120" enterkeyhint="done" placeholder="${esc(t().sourceAutreEx)}"></label>
     ${carteResume()}`;
   zone.querySelectorAll('[data-source]').forEach((b) => {
     b.onclick = () => {
@@ -989,6 +1012,14 @@ function etapeToi(zone) {
       if (!autre.hidden && !d.sourceAutre) autre.querySelector('input').focus();
     };
   });
+  // Touche « Suivant » du clavier : passe au champ suivant, comme dans les applis bien faites.
+  zone.onkeydown = (ev) => {
+    if (ev.key !== 'Enter' || ev.target.tagName !== 'INPUT' || ev.isComposing) return;
+    ev.preventDefault();
+    const champs = [...zone.querySelectorAll('input[data-champ], textarea[data-champ]')].filter((c) => !c.closest('[hidden]'));
+    const suivant = champs[champs.indexOf(ev.target) + 1];
+    if (suivant && ev.target.dataset.champ !== 'sourceAutre') suivant.focus(); else ev.target.blur();
+  };
   zone.oninput = (ev) => {
     const k = ev.target.dataset.champ;
     if (!k) return;
@@ -1369,8 +1400,8 @@ async function envoyer() {
       try { await navigator.clipboard.writeText(texte); toast(t().copie); } catch (_) { prompt(t().copieCeTexte, texte); }
     };
     fiche.querySelector('#image').onclick = partagerImage;
-    if (fiche.querySelector('#modifier')) fiche.querySelector('#modifier').onclick = () => { delete d.envoyeLe; garder(); etape = 0; rendre(); window.scrollTo(0, 0); };
-    if (fiche.querySelector('#nouvelle')) fiche.querySelector('#nouvelle').onclick = () => { const l = d.langue; d = vide(); d.langue = l; if (CLIENT) { d.client = CLIENT; d.nom = CLIENT; } garder(); etape = 0; voirCalendrier = false; rendre(); window.scrollTo(0, 0); };
+    if (fiche.querySelector('#modifier')) fiche.querySelector('#modifier').onclick = () => { delete d.envoyeLe; garder(); etape = 0; noterEtape(1, 0); rendre(); window.scrollTo(0, 0); };
+    if (fiche.querySelector('#nouvelle')) fiche.querySelector('#nouvelle').onclick = () => { const l = d.langue; d = vide(); d.langue = l; if (CLIENT) { d.client = CLIENT; d.nom = CLIENT; } garder(); etape = 0; noterEtape(1, 0); voirCalendrier = false; rendre(); window.scrollTo(0, 0); };
   };
   dessiner();
   window.scrollTo(0, 0);
@@ -1384,4 +1415,5 @@ premium.surveillerConnexion(d.langue === 'en'
   ? { hors: 'No connection', detail: 'Your answers are saved', retour: 'Back online' }
   : { hors: 'Pas de connexion', detail: 'Vos réponses sont gardées', retour: 'De nouveau connecté' });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+try { history.scrollRestoration = 'manual'; history.replaceState({ etape }, ''); } catch (_) { /* rien */ }
 rendre();
