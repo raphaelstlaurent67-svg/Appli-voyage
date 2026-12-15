@@ -791,7 +791,9 @@ async function pageListe() {
         ${options([['recent', 'Plus récents'], ['prixCroissant', 'Moins cher'], ['prixDecroissant', 'Plus cher'], ['luxe', 'Plus luxueux'], ['coeur', 'Coups de cœur'], ['nom', 'Nom (A à Z)']], f.tri, 'Trier')}
       </select></label>
     </div>
-    <ul class="cartes" id="cartes"></ul>`;
+    <ul class="cartes" id="cartes"></ul>
+    <div class="carte-monde" id="carte-monde" hidden></div>
+    <div class="pilule-carte-zone"><button type="button" class="pilule-carte" id="pilule-carte" hidden></button></div>`;
 
   const remplir = () => {
     const l = endroitsFiltres();
@@ -804,6 +806,7 @@ async function pageListe() {
     const tout = ul.querySelector('#tout-afficher');
     if (tout) tout.onclick = () => { etat.filtres = { ...etat.filtres, recherche: '', pays: '', ville: '', prix: '', categorie: '', type: '' }; sauverFiltres(); pageListe(); };
     afficherPhotos(ul);
+    majVueCarte(l);
   };
   remplir();
   // Appui long sur un endroit : modifier, pour un client, supprimer…
@@ -850,6 +853,69 @@ async function pageListe() {
 }
 let gaucheCats = 0;
 let revelerCat = false;
+
+// ---------- Vue « Carte » (comme Airbnb) : les endroits filtrés sur une carte ----------
+// Un bouton « Carte » flotte en bas de la liste dès qu'un endroit a une position GPS.
+// La carte (Leaflet, déjà dans vendor/) ne se charge que la première fois qu'on l'ouvre.
+let vueCarte = (() => { try { return sessionStorage.getItem('vueCarte') === '1'; } catch (_) { return false; } })();
+let leaflet = null;
+function chargerLeaflet() {
+  if (!leaflet) {
+    leaflet = new Promise((ok, non) => {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'vendor/leaflet/leaflet.css'; document.head.append(css);
+      const js = document.createElement('script'); js.src = 'vendor/leaflet/leaflet.js'; js.onload = () => ok(window.L); js.onerror = () => { leaflet = null; non(new Error('carte')); };
+      document.head.append(js);
+    });
+  }
+  return leaflet;
+}
+async function majVueCarte(liste) {
+  const pilule = app.querySelector('#pilule-carte');
+  const zone = app.querySelector('#carte-monde');
+  if (!pilule || !zone) return;
+  const places = liste.filter((e) => Number.isFinite(+e.lat) && Number.isFinite(+e.lng) && e.lat !== '' && e.lng !== '');
+  if (!places.length) vueCarte = false;
+  pilule.hidden = !places.length;
+  pilule.innerHTML = vueCarte ? `${icone('list', { taille: 17 })}<span>Liste</span>` : `${icone('map', { taille: 17 })}<span>Carte</span>`;
+  pilule.onclick = () => { vueCarte = !vueCarte; try { sessionStorage.setItem('vueCarte', vueCarte ? '1' : '0'); } catch (_) { /* rien */ } majVueCarte(endroitsFiltres()); };
+  app.querySelector('#cartes').hidden = vueCarte;
+  const barre = app.querySelector('.barre-liste'); if (barre && liste.length) barre.hidden = vueCarte;
+  zone.hidden = !vueCarte;
+  if (!vueCarte) return;
+  let L;
+  try { L = await chargerLeaflet(); } catch (_) { zone.innerHTML = '<p class="carte-erreur">La carte a besoin d’internet.</p>'; return; }
+  if (!zone.isConnected) return;
+  const haut = zone.getBoundingClientRect().top + window.scrollY;
+  const nav = document.querySelector('.nav')?.offsetHeight || 64;
+  zone.style.height = `${Math.max(320, window.innerHeight - Math.max(0, haut - window.scrollY) - nav - 12)}px`;
+  if (zone._carte) { zone._carte.remove(); zone._carte = null; }
+  zone.innerHTML = '<div class="carte-leaflet"></div><div class="carte-apercu" hidden></div>';
+  const m = L.map(zone.firstElementChild, { zoomControl: false, attributionControl: false });
+  zone._carte = m;
+  L.control.attribution({ position: 'topright', prefix: false }).addTo(m);
+  L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', { maxZoom: 19, subdomains: 'abc', attribution: '© OpenStreetMap' }).addTo(m);
+  const apercu = zone.querySelector('.carte-apercu');
+  let choisi = null;
+  const marqueurs = places.map((e) => {
+    const cat = TAXONOMIE[e.categorie] || TAXONOMIE.autre;
+    const mk = L.marker([+e.lat, +e.lng], {
+      icon: L.divIcon({ className: 'repere-tel', html: `<span style="--c:${cat.couleur}">${iconeCat(e.categorie, { taille: 15, epaisseur: 2.2 })}${e.coupDeCoeur ? '<i></i>' : ''}</span>`, iconSize: [34, 34], iconAnchor: [17, 17] }),
+      title: e.nom, keyboard: true,
+    }).addTo(m);
+    mk.on('click', () => {
+      if (choisi) choisi.getElement()?.classList.remove('actif');
+      choisi = mk; mk.getElement()?.classList.add('actif');
+      apercu.hidden = false;
+      apercu.innerHTML = `<ul class="cartes">${carte(e)}</ul>`;
+      afficherPhotos(apercu);
+    });
+    return mk;
+  });
+  m.on('click', () => { apercu.hidden = true; if (choisi) choisi.getElement()?.classList.remove('actif'); choisi = null; });
+  const groupe = L.featureGroup(marqueurs);
+  if (places.length === 1) m.setView([+places[0].lat, +places[0].lng], 15);
+  else m.fitBounds(groupe.getBounds(), { padding: [40, 40], maxZoom: 15 });
+}
 
 // Petite ligne sous la recherche : tout est-il bien parti vers le Studio ?
 function texteEnvoi(e) {
@@ -1135,21 +1201,21 @@ async function pageFiche(id) {
 
       ${e.description ? `<section class="bloc-fiche"><h2>À propos</h2><p class="texte">${esc(e.description)}</p></section>` : ''}
 
+      ${e.adresse || e.telephone || e.lat || contacts ? `
       <section class="bloc-fiche">
         <h2>Coordonnées</h2>
         <ul class="details">
           ${e.adresse ? ligne('map-pin', 'Adresse', `<span>${esc(e.adresse)}</span>`) : ''}
           ${e.telephone ? ligne('phone', 'Téléphone', `<a href="tel:${esc(tel)}">${esc(e.telephone)}</a>`) : ''}
-          ${carteUrl ? ligne('map', 'Carte', `<a href="${esc(carteUrl)}" target="_blank" rel="noopener">Ouvrir dans Google Maps</a>`) : ''}
-          ${e.lat ? ligne('locate-fixed', 'Position GPS', `<span>${e.lat}, ${e.lng}</span>`) : ''}
+          ${e.lat ? ligne('locate-fixed', 'Position GPS', `<a href="${esc(carteUrl)}" target="_blank" rel="noopener">${e.lat}, ${e.lng}</a>`) : ''}
           ${contacts}
         </ul>
-      </section>
+      </section>` : ''}
 
       ${e.notes ? `<section class="bloc-fiche"><h2>${icone('lock', { taille: 17 })} Mes notes privées</h2><p class="texte notes">${esc(e.notes)}</p></section>` : ''}
 
       <div id="zone-client"></div>
-      <p class="verifie">${e.verifieLe ? `${icone('badge-check', { taille: 16 })} Vérifié le ${esc(new Date(`${e.verifieLe}T12:00:00`).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }))}` : 'Pas de date de vérification'}</p>
+      ${e.verifieLe ? `<p class="verifie">${icone('badge-check', { taille: 16 })} Vérifié le ${esc(new Date(`${e.verifieLe}T12:00:00`).toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }))}</p>` : ''}
       <button class="bouton-danger" id="supprimer">${icone('trash-2', { taille: 18 })} Supprimer cet endroit</button>
     </article>`;
 

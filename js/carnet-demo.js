@@ -52,6 +52,8 @@ function troisPour(g, numero, hier) {
   return hier ? m.slice(3, 6) : m.slice(0, 3);
 }
 
+const dateLocale = (ms, fuseau) => new Date(ms).toLocaleDateString('en-CA', { timeZone: fuseau });
+
 export function demo() {
   const fuseau = 'America/Toronto';
   const heure = 19;
@@ -84,7 +86,8 @@ export function demo() {
   return {
     v: 1, id: 'demo-montreal', demo: true,
     prenom: 'Marc', raph: 'Raph', ville: 'Montréal', pays: 'Canada',
-    debut: new Date(derniere - JOUR).toISOString().slice(0, 10), fin: new Date(derniere + 5 * JOUR).toISOString().slice(0, 10),
+    // Dates dans le fuseau du client (19 h à Montréal = minuit en UTC : toISOString donnait le lendemain).
+    debut: dateLocale(derniere - JOUR, fuseau), fin: dateLocale(derniere + 5 * JOUR, fuseau),
     mot: '',
     choixDemo,
     heure, fuseau, actif: true,
