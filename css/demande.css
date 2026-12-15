@@ -495,7 +495,7 @@ button:disabled { cursor: default; }
   .fiche { position: relative; z-index: 1; background: var(--fond); box-shadow: 0 0 60px rgba(0, 0, 0, .25); }
 }
 @keyframes zoom-lent { from { transform: scale(1); } to { transform: scale(1.08) translateX(-1%); } }
-@media (prefers-reduced-motion: reduce) { .decor-img.visible, .decor-img.sortie, .styles-info, .idees { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .decor-img.visible, .decor-img.sortie, .styles-info, .idees, .bravo, .style-court { animation: none; } }
 
 /* Aperçu de Raph : bouton Retour (jamais dans le lien du client) */
 .retour-apercu {
@@ -587,3 +587,43 @@ html.arrivee-photo body::after {
 .secoue { animation: secoue .45s cubic-bezier(.36, .07, .19, .97); }
 @keyframes secoue { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { .merci.ok .merci-ico, .merci.ok .merci-ico path, .secoue { animation: none; stroke-dashoffset: 0; } }
+
+/* ---------- Étape 3 : occasion, rythme, budget ---------- */
+.facultatif { color: var(--pale); font-weight: 500; font-size: 13px; margin-left: 4px; }
+.occasions .puce .ico { color: var(--accent); }
+.occasions .puce.choisie .ico { color: #fff; }
+.bravo {
+  display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 12px 14px; border-radius: 12px;
+  background: var(--accent-fond); color: var(--encre); font-size: 14.5px; font-weight: 600; line-height: 1.4;
+}
+.bravo.nouveau { animation: ouvrir .25s ease-out; }
+.bravo .ico { color: var(--accent); flex: none; margin-top: 2px; }
+.rythmes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rythme {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 12px; text-align: left;
+  border: 1px solid var(--ligne); border-radius: 14px; background: var(--carte); transition: border-color .15s, box-shadow .15s;
+}
+.rythme:hover { border-color: var(--ligne-forte); }
+.rythme b { font-size: 15px; color: var(--encre); }
+.rythme small { font-size: 12.5px; line-height: 1.35; color: var(--doux); text-wrap: pretty; }
+.rythme.choisi { border-color: var(--encre); box-shadow: inset 0 0 0 1px var(--encre); background: #fffdfb; }
+.rythme-points { display: flex; gap: 4px; margin-bottom: 4px; }
+.rythme-points i { width: 8px; height: 8px; border-radius: 50%; background: var(--ligne); }
+.rythme-points i.plein { background: var(--pale); }
+.rythme.choisi .rythme-points i.plein { background: var(--accent); }
+@media (max-width: 360px) { .rythmes { grid-template-columns: 1fr; } }
+.aide-budget { margin: -4px 0 10px; font-size: 13.5px; }
+
+/* Durée en un toucher */
+.duree-rapide { margin-top: 12px; }
+.style-court:not(.nouveau) { animation: none; }
+
+/* Âge des enfants (sous le compteur) */
+.vm-ages { display: grid; gap: 4px; padding: 10px 0; margin-top: 8px; border-top: 1px solid var(--ligne); font-size: 13.5px; font-weight: 600; }
+.vm-ages input { width: 100%; padding: 8px 10px; border: 1px solid var(--ligne); border-radius: 10px; background: var(--fond, #fff); font-size: 16px; color: var(--encre); }
+
+/* Résumé : occasion, rythme, budget */
+.cr-details { display: grid; gap: 6px; margin: 0; }
+.cr-details div { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; }
+.cr-details dt { color: var(--pale); font-weight: 600; }
+.cr-details dd { margin: 0; color: var(--encre); font-weight: 600; text-align: right; }

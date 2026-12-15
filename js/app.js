@@ -25,7 +25,7 @@ import * as essai from './essai.js';
 import { DEPOT_DONNEES, DEPOT_CARNETS, MARQUE, ALERTE } from './marque.js';
 import { messageAppel, messageRelance, messageRappelFiche, lienTexto, lienCourriel } from './appel.js';
 import { PHRASES, PITCH_FR, LANGUES, langueDuPays, voixPays, urgences } from './phrases.js';
-import { ENVIES, decoder, nuits as nuitsEntre } from './code-demande.js';
+import { ENVIES, decoder, nuits as nuitsEntre, OCCASIONS, RYTHMES, BUDGETS, nomChoix } from './code-demande.js';
 import * as autour from './autour.js';
 import * as styleAppli from './style-appli.js';
 import { pageCarte } from './carte-contact.js';
@@ -2106,7 +2106,10 @@ async function pageDemande(lienId) {
           ${d.mode !== 'total' && d.pays?.length ? d.pays.map((p) => info('calendar', p.nom, `${jolieDate(p.debut, { day: 'numeric', month: 'short' })} → ${jolieDate(p.fin, { day: 'numeric', month: 'short', year: 'numeric' })} · ${plur(nuitsEntre(p.debut, p.fin), 'nuit')}`)).join('') : info('calendar', 'Départ', depart)}
           ${info('clock', 'Durée', jours ? plur(jours, 'jour') : 'À décider')}
           ${info('users', 'Voyageurs', voyageurs)}
+          ${d.occasion ? info(OCCASIONS.find(([k]) => k === d.occasion)?.[3] || 'gift', 'Occasion', nomChoix(OCCASIONS, d.occasion)) : ''}
           ${d.style ? info('gem', 'Style', NOM_STYLE[d.style] || d.style) : ''}
+          ${d.rythme ? info('route', 'Rythme', nomChoix(RYTHMES, d.rythme)) : ''}
+          ${d.budget ? info('wallet', 'Budget', d.budget === 'inconnu' ? 'Il ne sait pas encore' : `${nomChoix(BUDGETS, d.budget)} par personne, vols compris`) : ''}
           ${d.repartition?.trim() ? info('route', 'Répartition', d.repartition.trim()) : ''}
           ${d.source ? info('megaphone', 'Nous a connus par', d.source === 'autre' && d.sourceAutre?.trim() ? d.sourceAutre.trim() : (SOURCES[d.source] || d.source)) : ''}
         </ul>
