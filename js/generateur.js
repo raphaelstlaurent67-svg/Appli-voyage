@@ -1693,8 +1693,13 @@ function ongletItineraire(v, zone, enregistrer, majCrumb) {
   rendreTout();
 }
 
-function ongletClient(v, zone) {
+async function contactClient() {
+  return { courriel: await db.lireReglage('courrielFiche', ''), tel: await db.lireReglage('telFiche', '') };
+}
+
+async function ongletClient(v, zone) {
   let mode = 'apercu';
+  const contact = await contactClient();
   const rendre = () => {
     zone.innerHTML = `
       <div class="barre-client">
@@ -1710,11 +1715,11 @@ function ongletClient(v, zone) {
       <p class="aide aide-client">${mode === 'apercu'
     ? `${icone('info', { taille: 14 })}<span>Avant la vente : noms cachés, photos floues, sauf le jour 1.</span>`
     : `${icone('lock', { taille: 14 })}<span>Après paiement. Sans tes notes privées.</span>`}</p>
-      <div class="cadre-client">${htmlClient(v, mode)}</div>`;
+      <div class="cadre-client">${htmlClient(v, mode, contact)}</div>`;
     afficherPhotos(zone);
     zone.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => { mode = b.dataset.mode; rendre(); }; });
     zone.querySelector('#imprimer').onclick = () => window.print();
-    zone.querySelector('#telecharger').onclick = () => telechargerPage(v, mode);
+    zone.querySelector('#telecharger').onclick = () => telechargerPage(v, mode, contact);
   };
   rendre();
 }
@@ -1723,8 +1728,39 @@ function ongletClient(v, zone) {
 // L'aperçu montre le trajet, les jours et le genre d'endroits, mais cache les noms,
 // les adresses et les liens (sauf le jour 1, offert comme échantillon).
 // Les notes privées ne sont jamais montrées, dans aucune version.
-function htmlClient(v, mode) {
+// Titre montré au client : jamais le titre de travail (« Japon, Marie Tremblay »),
+// mais la destination quand le titre contient le nom du client.
+function titreClient(v) {
+  const client = String(v.client || '').trim().toLowerCase();
+  const t = String(v.titre || '').trim();
+  const lieux = [...new Set(v.etapes.map((et) => et.pays || et.ville).filter(Boolean))];
+  if (!t || t === 'Nouveau voyage' || /^voyage de /i.test(t) || (client && t.toLowerCase().includes(client))) {
+    if (lieux.length) return lieux.join(', ');
+    const sansNom = client ? t.replace(new RegExp(`,?\\s*${client.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i'), '').trim() : t;
+    return sansNom.replace(/^voyage de\s*/i, '').replace(/^[,\s]+|[,\s]+$/g, '') || 'Votre voyage sur mesure';
+  }
+  return t;
+}
+
+const SUR_TITRES = { lune: 'Votre lune de miel', couple: 'Votre voyage d\'anniversaire', fete: 'Votre grande fête', famille: 'Votre voyage en famille', amis: 'Votre voyage entre amis', solo: 'Votre voyage en solo' };
+
+// Boutons pour répondre : courriel et texto (avec le texte déjà écrit).
+function boutonsContact(v, contact, apercu) {
+  if (!contact?.courriel && !contact?.tel) return '';
+  const texte = apercu
+    ? `Bonjour, j'aimerais réserver l'itinéraire « ${titreClient(v)} ».`
+    : `Bonjour, j'ai une question sur mon voyage « ${titreClient(v)} ».`;
+  const tel = String(contact.tel || '').replace(/[^\d+]/g, '');
+  return `<p class="c-boutons">
+    ${contact.courriel ? `<a class="c-bouton" href="mailto:${esc(String(contact.courriel).trim())}?subject=${encodeURIComponent(titreClient(v))}&amp;body=${encodeURIComponent(texte)}">${icone('mail', { taille: 17 })}${apercu ? 'Réserver par courriel' : 'M\'écrire'}</a>` : ''}
+    ${tel ? `<a class="c-bouton ${contact.courriel ? 'second' : ''}" href="sms:${esc(tel)}?&amp;body=${encodeURIComponent(texte)}">${icone('message-circle', { taille: 17 })}${apercu ? 'Réserver par texto' : 'Texto'}</a>` : ''}
+  </p>`;
+}
+
+function htmlClient(v, mode, contact) {
   const apercu = mode === 'apercu';
+  const occasion = SUR_TITRES[v.demande?.occasion] || '';
+  const pour = String(v.client || '').trim();
   const couverture = photoCouverture(v);
   const prix = nombre(v.prixVente);
   const etapes = v.etapes.filter((et) => et.ville || et.pays);
@@ -1777,14 +1813,22 @@ function htmlClient(v, mode) {
         <p>L'itinéraire complet contient le nom de chaque endroit, les adresses, les cartes, les liens pour réserver et mes conseils pour chaque journée.</p>
       </div>
       ${prix ? `<span class="c-prix"><small>Itinéraire complet</small>${formatCAD(prix)} CA</span>` : ''}
+      ${bas ? boutonsContact(v, contact, true) : ''}
     </div>` : '');
+  const fin = !apercu && (contact?.courriel || contact?.tel) ? `
+    <div class="c-fin">
+      <b>Bon voyage${pour ? `, ${esc(pour.split(/\s+/)[0])}` : ''} !</b>
+      <p>Une question avant ou pendant le voyage ? Écrivez-moi, je suis là.</p>
+      ${boutonsContact(v, contact, false)}
+    </div>` : '';
   return `
     <article class="client ${apercu ? 'mode-apercu' : ''}">
       <header class="c-couv ${couverture ? '' : 'sans'}">
         ${couverture ? `<img data-photo="${esc(couverture)}" alt="">` : ''}
         <div class="c-couv-texte">
-          <p class="c-sur">${apercu ? 'Aperçu du voyage sur mesure' : 'Voyage sur mesure'}</p>
-          <h1>${esc(v.titre)}</h1>
+          <p class="c-sur">${esc(occasion ? (apercu ? `Aperçu, ${occasion.toLowerCase()}` : occasion) : apercu ? 'Aperçu du voyage sur mesure' : 'Voyage sur mesure')}</p>
+          <h1>${esc(titreClient(v))}</h1>
+          ${pour ? `<p class="c-pour">Préparé pour ${esc(pour)}</p>` : ''}
           <p class="c-meta">${[pluriel(v.jours.length, 'jour'), v.voyageurs ? pluriel(v.voyageurs, 'voyageur') : '', v.dateDebut ? `départ le ${dateDuJour(v, 0, { day: 'numeric', month: 'long', year: 'numeric' })}` : ''].filter(Boolean).map(esc).join(', ')}</p>
         </div>
       </header>
@@ -1793,6 +1837,7 @@ function htmlClient(v, mode) {
       ${appel(false)}
       ${jours || '<p class="c-libre">Aucun jour pour l\'instant.</p>'}
       ${appel(true)}
+      ${fin}
     </article>`;
 }
 
@@ -1815,12 +1860,12 @@ function miniature(blob, largeur) {
 const enDataUrl = (blob) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
 
 // Fabrique un seul fichier .html (photos et police incluses) à envoyer au client.
-async function telechargerPage(v, mode) {
+async function telechargerPage(v, mode, contact) {
   const bouton = app.querySelector('#telecharger');
   bouton.disabled = true;
   try {
     const boite = document.createElement('div');
-    boite.innerHTML = htmlClient(v, mode);
+    boite.innerHTML = htmlClient(v, mode, contact);
     for (const img of boite.querySelectorAll('img[data-photo]')) {
       const p = await db.lire('photos', img.dataset.photo);
       if (!p) { img.remove(); continue; }
@@ -1832,10 +1877,10 @@ async function telechargerPage(v, mode) {
     const css = await (await fetch(new URL('../css/client.css', import.meta.url))).text();
     let police = '';
     try { police = `@font-face{font-family:'Figtree';src:url(${await enDataUrl(await (await fetch(new URL('../fonts/figtree.woff2', import.meta.url))).blob())}) format('woff2');font-weight:300 900}`; } catch (_) { /* police du système */ }
-    const page = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(v.titre)}</title><style>${police}${css}</style></head><body class="page-client-seule">${boite.innerHTML}</body></html>`;
+    const page = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(titreClient(v))}</title><style>${police}${css}</style></head><body class="page-client-seule">${boite.innerHTML}</body></html>`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
-    a.download = `${sansAccents(v.titre).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'voyage'}-${mode === 'apercu' ? 'apercu' : 'complet'}.html`;
+    a.download = `${sansAccents(titreClient(v)).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'voyage'}-${mode === 'apercu' ? 'apercu' : 'complet'}.html`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     toast('Page téléchargée');
@@ -2231,7 +2276,7 @@ async function envoyerSuivi(v, contact, partager) {
     const css = await (await fetch(new URL('../css/client.css', import.meta.url))).text();
     let police = '';
     try { police = `@font-face{font-family:'Figtree';src:url(${await enDataUrl(await (await fetch(new URL('../fonts/figtree.woff2', import.meta.url))).blob())}) format('woff2');font-weight:300 900}`; } catch (_) { /* police du système */ }
-    const page = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(v.titre)}</title><style>${police}${css}</style></head><body class="page-client-seule">${boite.innerHTML}<script>(${scriptSuivi.toString()})(document);</script></body></html>`;
+    const page = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(titreClient(v))}</title><style>${police}${css}</style></head><body class="page-client-seule">${boite.innerHTML}<script>(${scriptSuivi.toString()})(document);</script></body></html>`;
     const nom = `suivi-${sansAccents(v.titre).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'voyage'}.html`;
     const fichier = new File([page], nom, { type: 'text/html' });
     if (partager && navigator.canShare?.({ files: [fichier] })) {

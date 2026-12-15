@@ -228,3 +228,22 @@
   .s-contact { bottom: 10px; }
   .s-canal { flex: 1; justify-content: center; }
 }
+
+/* Proposition : pour qui, boutons pour répondre, mot de la fin */
+.c-pour { margin-top: 10px; font-size: 15px; font-weight: 600; opacity: 0.9; }
+.c-boutons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px !important; }
+.c-bouton {
+  display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 30px;
+  background: var(--c-accent); color: #fff !important; font-weight: 700; font-size: 15px; text-decoration: none;
+}
+.c-bouton.second { background: transparent; color: inherit !important; box-shadow: inset 0 0 0 1.5px currentColor; }
+.c-bouton svg { flex: none; }
+.c-fin {
+  margin-top: 56px !important; padding: 26px 24px; border-radius: 18px; text-align: center;
+  background: var(--c-carte); border: 1px solid var(--c-ligne);
+}
+.c-fin b { font-size: 22px; letter-spacing: -0.02em; }
+.c-fin p { color: var(--c-doux); margin-top: 6px; }
+.c-fin .c-boutons { justify-content: center; }
+.c-appel { flex-wrap: wrap; }
+.c-appel > .c-boutons { flex-basis: 100%; margin-top: 0 !important; }
