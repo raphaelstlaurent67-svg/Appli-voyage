@@ -968,3 +968,5 @@ html.change-style body, html.change-style body * { transition: background-color 
 #toast { max-width: calc(100vw - 32px); }
 #toast .toast-texte { overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .nav a.actif .ico-plein, .secoue { animation: none; } }
+/* Pendant le glissement entre onglets, le bouton + suit la page Explorer (voir piste dans app.js). */
+body.piste-active .bouton-ajouter { display: flex !important; transition: none; z-index: 3; }
