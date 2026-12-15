@@ -415,6 +415,9 @@ function copierPage(source, y) {
   el.setAttribute('aria-hidden', 'true');
   el.inert = true;
   el.style.transform = '';
+  // La vraie page est cachée pendant le glissement : sa copie, elle, doit toujours se voir
+  // (sinon les pages voisines arrivaient toutes noires).
+  el.style.visibility = '';
   el.style.top = `${-y}px`;
   // Les en-têtes collés en haut restent en haut dans la copie aussi.
   if (source === app && y > 0) {
@@ -437,8 +440,36 @@ function garderInstantane() {
   const nom = document.body.dataset.page;
   if (!ONGLETS.includes(nom) || !app.firstElementChild) return;
   const c = app.cloneNode(true);
+  c.style.visibility = '';
   noterDefilements(app, c);
   instantanes.set(nom, c);
+  // Gardée aussi sur le téléphone, quand l'appli ne fait rien (voir instantaneGarde).
+  const garder = () => enregistrerInstantane(nom, c);
+  if (window.requestIdleCallback) requestIdleCallback(garder, { timeout: 2000 }); else setTimeout(garder, 300);
+}
+// Au prochain lancement, le premier glissement montre déjà la vraie page d'à côté (comme une
+// appli native) au lieu d'une page vide qui se remplit. Elle est remplacée dès qu'on lâche.
+const cleInstantane = (nom) => `instantane:${nom}`;
+function enregistrerInstantane(nom, c) {
+  try {
+    const copie = c.cloneNode(true);
+    // Les photos d'une session (blob:) ne valent plus rien au prochain lancement.
+    copie.querySelectorAll('img[src^="blob:"]').forEach((img) => img.removeAttribute('src'));
+    const html = copie.outerHTML;
+    if (html.length < 400000) localStorage.setItem(cleInstantane(nom), html);
+  } catch (_) { /* stockage plein ou privé : pas grave */ }
+}
+function instantaneGarde(nom) {
+  if (instantanes.has(nom)) return instantanes.get(nom);
+  try {
+    const html = localStorage.getItem(cleInstantane(nom));
+    if (!html) return null;
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    const el = t.content.firstElementChild;
+    if (el) instantanes.set(nom, el);
+    return el;
+  } catch (_) { return null; }
 }
 // La pastille sous les onglets du bas : elle glisse vers l'onglet choisi.
 function placerPastille(position, { anime = true } = {}) {
@@ -466,9 +497,17 @@ const piste = (() => {
   let anim = null; // l'animation en cours
   let visee = null; // la case où la piste va s'arrêter
   let doigt = false;
+  let animBouton = null;
 
   const actif = () => Boolean(el);
-  const ecrire = () => { el.style.transform = `translate3d(${decalage}px,0,0)`; };
+  // Le bouton + appartient à Explorer : il glisse avec sa page au lieu de flotter seul par-dessus les autres.
+  const bouton = document.querySelector('.bouton-ajouter');
+  const majBouton = () => {
+    if (!bouton || !el) return;
+    const ou = [...cases].find(([, nom]) => nom === 'liste')?.[0];
+    bouton.style.transform = ou == null ? 'translate3d(200vw,0,0)' : `translate3d(${decalage + ou * largeur}px,0,0)`;
+  };
+  const ecrire = () => { el.style.transform = `translate3d(${decalage}px,0,0)`; majBouton(); };
   function pastilleSuit({ anime = false } = {}) {
     const p = -decalage / largeur;
     const a = cases.get(Math.floor(p)); const b = cases.get(Math.ceil(p)) ?? a;
@@ -488,8 +527,9 @@ const piste = (() => {
     c.replaceChildren(contenu);
     remettreDefilements(contenu);
     cases.set(pos, nom);
+    majBouton();
   }
-  function image(nom) { return instantanes.has(nom) ? copierPage(instantanes.get(nom), 0) : pageDAttente(nom); }
+  function image(nom) { const i = instantaneGarde(nom); return i ? copierPage(i, 0) : pageDAttente(nom); }
   // Monte la piste avec la page actuelle dans la case de son rang.
   function monter() {
     const nom = document.body.dataset.page;
@@ -502,6 +542,7 @@ const piste = (() => {
     decalage = -pos * largeur;
     ecrire();
     document.body.appendChild(el);
+    document.body.classList.add('piste-active');
     poserCase(pos, nom, copierPage(app, window.scrollY));
     app.style.visibility = 'hidden';
     visee = pos;
@@ -521,6 +562,7 @@ const piste = (() => {
     const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
     decalage = m.m41;
     anim.cancel(); anim = null;
+    animBouton?.cancel(); animBouton = null;
     ecrire();
   }
   function demonter() {
@@ -529,6 +571,8 @@ const piste = (() => {
     if (cases.get(visee) !== document.body.dataset.page || routeEnCours) return;
     app.style.visibility = '';
     el.remove(); el = null; cases = new Map();
+    document.body.classList.remove('piste-active');
+    if (bouton) bouton.style.transform = '';
     placerPastille(NAV_ONGLET[document.body.dataset.page]);
   }
   // Fait glisser la piste jusqu'à une case, puis ouvre la vraie page.
@@ -544,6 +588,10 @@ const piste = (() => {
     if (Math.abs(vers - depuis) < 1 || mouvementReduit()) { demonter(); return; }
     const a = el.animate([{ transform: `translate3d(${depuis}px,0,0)` }, { transform: `translate3d(${vers}px,0,0)` }], { duration: duree, easing: COURBE_ONGLET });
     anim = a;
+    // Le bouton + fait exactement le même trajet que sa page.
+    const ou = [...cases].find(([, n]) => n === 'liste')?.[0];
+    animBouton?.cancel();
+    animBouton = bouton && ou != null ? bouton.animate([{ transform: `translate3d(${depuis + ou * largeur}px,0,0)` }, { transform: `translate3d(${vers + ou * largeur}px,0,0)` }], { duration: duree, easing: COURBE_ONGLET }) : null;
     a.finished.then(() => { if (anim === a) { anim = null; demonter(); } }, () => {});
   }
   // La vraie page vient d'être dessinée : on met son image à jour sur la piste (si elle y est).
