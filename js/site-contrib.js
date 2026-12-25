@@ -36,10 +36,10 @@ const TXT = {
     qualiteSur: 'Notre exigence', qualiteTitre: 'Chaque endroit est vérifié',
     qualiteTexte: 'Nos clients comptent sur nous. Chaque endroit est vérifié avant la fin de la mission.',
     regles: [['camera', 'Photos prises sur place', 'Des photos à vous, prises sur place. Les images trouvées sur Internet sont détectées et refusées.'], ['map-pin', 'Position réelle', 'La position GPS de votre cellulaire confirme que vous étiez sur place.'], ['pencil', 'Vos propres mots', 'Une description écrite par vous. Le copier-coller est refusé.'], ['ban', 'Tolérance zéro', 'Une fausse fiche, et la mission s\'arrête.']],
-    inscSur: 'Partant ?', inscTitre: 'Dites-nous où vous aimeriez aller',
+    inscSur: 'Partant ?', formTitre: 'Votre candidature', inscTitre: 'Dites-nous où vous aimeriez aller',
     inscTexte: 'Nous vous recontactons pour choisir la destination et les dates ensemble.',
     rassure: ['Vol et hébergement payés', '1 000 $ par mission', 'Sans engagement'],
-    f: { prenom: 'Prénom', nom: 'Nom', courriel: 'Courriel', whatsapp: 'WhatsApp', optionnel: 'optionnel', ville: 'Votre ville', pays: 'Votre pays', depuis: 'Vous y habitez depuis', depuisOpts: ['Moins d\'un an', '1 à 3 ans', 'Plus de 3 ans', 'J\'y suis né(e)'], langues: 'Langues parlées', languesEx: 'Ex. : français, anglais', lien: 'Instagram ou autre profil', motivation: 'Quelles destinations vous intéressent ?', accepte: 'J\'accepte que mes endroits soient vérifiés, et qu\'une fausse fiche arrête la mission.', envoyer: 'Envoyer', deja: 'Déjà éclaireur ?', ouvrir: 'Ouvrir mon appli' },
+    f: { prenom: 'Prénom', nom: 'Nom', courriel: 'Courriel', whatsapp: 'WhatsApp', optionnel: 'optionnel', ville: 'Votre ville', pays: 'Votre pays', depuis: 'Vous y habitez depuis', depuisOpts: ['Moins d\'un an', '1 à 3 ans', 'Plus de 3 ans', 'J\'y suis né(e)'], langues: 'Langues parlées', languesEx: 'Ex. : français, anglais', lien: 'Instagram ou autre profil', motivation: 'Quelles destinations vous intéressent ?', accepte: 'J\'accepte que mes endroits soient vérifiés, et qu\'une fausse fiche arrête la mission.', envoyer: 'Envoyer', consent: 'Vos renseignements servent uniquement à organiser les missions.', deja: 'Déjà éclaireur ?', ouvrir: 'Ouvrir mon appli' },
     erreurs: { prenom: 'Écrivez votre prénom.', courriel: 'Écrivez un courriel valide.', ville: 'Écrivez votre ville et votre pays.', accepte: 'Cochez la case pour continuer.' },
     envoi: 'Envoi…', merciT: 'Merci ! Votre demande est reçue.', merciP: "Nous vous recontactons d'ici quelques jours.",
     bientotT: 'Les inscriptions ouvrent très bientôt.', bientotP: 'Votre demande n\'a pas pu être envoyée pour l\'instant. Revenez dans quelques jours : merci de votre intérêt !',
@@ -52,7 +52,7 @@ const TXT = {
       ['Combien de temps pour ajouter un endroit ?', 'Environ deux minutes, sur place : une photo, la catégorie, quelques mots. La position se prend toute seule.'],
             ['Est-ce que je dois installer une application ?', 'Non. Votre accès s\'ouvre dans le navigateur de votre cellulaire, et vous pouvez l\'ajouter à votre écran d\'accueil.'],
     ],
-    lienVoyageurs: 'Pour les voyageurs', credits: 'Photos : Unsplash',
+    lienVoyageurs: 'Pour les voyageurs', confid: 'Confidentialité', credits: 'Photos : Unsplash',
   },
   en: {
     navComment: 'How it works', navGains: 'What you get', navQualite: 'Quality', navFaq: 'Questions',
@@ -77,10 +77,10 @@ const TXT = {
     qualiteSur: 'Our standard', qualiteTitre: 'Every place is checked',
     qualiteTexte: 'Our clients count on us. Every place is checked before the mission ends.',
     regles: [['camera', 'Photos taken on site', 'Your own photos, taken on the spot. Pictures found online are detected and rejected.'], ['map-pin', 'Real location', 'Your phone\'s GPS confirms you were there.'], ['pencil', 'Your own words', 'A description you wrote yourself. Copy-paste gets rejected.'], ['ban', 'Zero tolerance', 'One fake entry and the mission stops.']],
-    inscSur: 'Interested?', inscTitre: 'Tell us where you would like to go',
+    inscSur: 'Interested?', formTitre: 'Your application', inscTitre: 'Tell us where you would like to go',
     inscTexte: 'We will get back to you to pick the destination and dates together.',
     rassure: ['Flights and lodging paid', '$1,000 per mission', 'No commitment'],
-    f: { prenom: 'First name', nom: 'Last name', courriel: 'Email', whatsapp: 'WhatsApp', optionnel: 'optional', ville: 'Your city', pays: 'Your country', depuis: 'You have lived there for', depuisOpts: ['Less than a year', '1 to 3 years', 'More than 3 years', 'I was born there'], langues: 'Languages spoken', languesEx: 'E.g. English, Thai', lien: 'Instagram or other profile', motivation: 'Which destinations interest you?', accepte: 'I agree that my places will be checked, and that a fake entry stops the mission.', envoyer: 'Send', deja: 'Already a scout?', ouvrir: 'Open my app' },
+    f: { prenom: 'First name', nom: 'Last name', courriel: 'Email', whatsapp: 'WhatsApp', optionnel: 'optional', ville: 'Your city', pays: 'Your country', depuis: 'You have lived there for', depuisOpts: ['Less than a year', '1 to 3 years', 'More than 3 years', 'I was born there'], langues: 'Languages spoken', languesEx: 'E.g. English, Thai', lien: 'Instagram or other profile', motivation: 'Which destinations interest you?', accepte: 'I agree that my places will be checked, and that a fake entry stops the mission.', envoyer: 'Send', consent: 'Your information is only used to organise missions.', deja: 'Already a scout?', ouvrir: 'Open my app' },
     erreurs: { prenom: 'Enter your first name.', courriel: 'Enter a valid email.', ville: 'Enter your city and country.', accepte: 'Tick the box to continue.' },
     envoi: 'Sending…', merciT: 'Thank you! Your request is in.', merciP: 'We will get back to you within a few days.',
     bientotT: 'Sign-ups open very soon.', bientotP: 'Your request could not be sent just yet. Please come back in a few days: thank you for your interest!',
@@ -93,7 +93,7 @@ const TXT = {
       ['How long does it take to add a place?', 'About two minutes, on the spot: a photo, the category, a few words. Your location is added automatically.'],
             ['Do I need to install an app?', 'No. Your access opens in your phone\'s browser, and you can add it to your home screen.'],
     ],
-    lienVoyageurs: 'For travelers', credits: 'Photos: Unsplash',
+    lienVoyageurs: 'For travelers', confid: 'Privacy', credits: 'Photos: Unsplash',
   },
 };
 
@@ -116,7 +116,7 @@ function formulaire() {
     <label class="champ-s ${plein ? 'plein' : ''}"><span>${esc(label)}${opt ? ` <small>${esc(t.optionnel)}</small>` : ''}</span>
       <input name="${nom}" type="${type}" ${requis ? 'required' : ''} ${auto ? `autocomplete="${auto}"` : ''} placeholder="${esc(ex)}" value="${esc(brouillon[nom] || '')}"></label>`;
   form.innerHTML = `
-    <h3>${esc(TXT[langue].inscTitre)}</h3>
+    <h3>${esc(TXT[langue].formTitre)}</h3>
     ${etatEnvoi === 'echec' ? `<p class="erreur-envoi">${esc(TXT[langue].echecT)} ${esc(TXT[langue].echecP)}</p>` : ''}
     <div class="grille-form">
       ${champ('prenom', t.prenom, { requis: true, auto: 'given-name' })}
@@ -133,6 +133,7 @@ function formulaire() {
     </div>
     <p class="erreur-champ" id="erreur" hidden></p>
     <button class="bouton grand plein">${esc(t.envoyer)}${icone('arrow-right', { taille: 18 })}</button>
+    <p class="consentement">${esc(t.consent)} <a href="confidentialite.html">${esc(TXT[langue].confid === 'Privacy' ? 'Privacy policy' : 'Politique de confidentialité')}</a></p>
     <p class="deja">${esc(t.deja)} <a href="../contribuer.html">${esc(t.ouvrir)}</a></p>`;
   form.oninput = () => { const v = Object.fromEntries(new FormData(form)); Object.assign(brouillon, v, { accepte: !!v.accepte }); };
   form.onsubmit = async (ev) => {

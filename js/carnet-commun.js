@@ -196,7 +196,7 @@ export function jourLocal(date, fuseau = FUSEAU_PAR_DEFAUT) {
 export const GROUPES_CHOIX = {
   dormir: { cats: ['hebergement'], titre: 'Où dormir', court: 'Hôtel', ico: 'bed-double' },
   manger: { cats: ['restos'], titre: 'Où manger', court: 'Resto', ico: 'utensils' },
-  faire: { cats: ['visites', 'experiences', 'sport', 'nuit'], titre: 'Activités', court: 'Activité', ico: 'sparkles' },
+  faire: { cats: ['visites', 'experiences', 'sport', 'nuit'], titre: 'Activités', court: 'Activité', ico: 'ticket' },
   // Les bars : avec les activités, sauf si Raph leur donne leur propre section dans les réglages du client.
   sortir: { cats: ['nuit'], titre: 'Où sortir', court: 'Bar', ico: 'martini' },
 };

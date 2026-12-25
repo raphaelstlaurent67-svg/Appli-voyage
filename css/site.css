@@ -450,3 +450,92 @@ html .destination.fini:hover, html:not(.anime) .destination:hover { translate: 0
   .qui-int { grid-template-columns: 1fr; }
   .qui-photo { width: min(260px, 70%); }
 }
+
+/* ---------- Moins « fait par une IA » (Raph, 2026-12-25) ----------
+   Règle permanente : voir la note anti-vibe-code. Ici :
+   - titres en serif éditorial (Newsreader, la même que la fiche de demande) : une seule identité du site à la fiche ;
+   - plus de petites icônes dans des carrés teintés, plus de listes à coches, plus de cartes qui sautent au survol
+     quand on ne peut pas cliquer dessus ;
+   - les dernières traces de corail sur la page Éclaireurs passent à l'olive et au miel. */
+@font-face {
+  font-family: 'Newsreader';
+  src: url('../fonts/newsreader.woff2') format('woff2');
+  font-weight: 400 600;
+  font-display: swap;
+}
+:root { --titre: 'Newsreader', Georgia, 'Times New Roman', serif; }
+.couverture h1, .section h2, .appel h2, .qui h1 {
+  font-family: var(--titre); font-weight: 500; letter-spacing: -.015em; text-wrap: balance;
+}
+.couverture h1 { font-size: clamp(42px, 7.2vw, 76px); line-height: 1.02; }
+.section h2, .appel h2 { font-size: clamp(32px, 4.6vw, 48px); line-height: 1.08; }
+.qui h1 { font-size: clamp(38px, 5.4vw, 56px); line-height: 1.04; }
+.texte, .sous-titre, .qui-histoire { max-width: 62ch; }
+
+/* Couverture : les trois promesses sur une ligne, séparées par un point, sans coches. */
+.rassure { gap: 6px 0; font-weight: 600; font-size: 15px; opacity: .9; }
+.rassure li { gap: 0; }
+.rassure li > [data-ico] { display: none; }
+.rassure li + li::before { content: '·'; margin: 0 10px; opacity: .6; }
+
+/* Étapes : le numéro devient le repère (serif, miel), plus d'icône dans un carré. */
+.etapes li > [data-ico] { display: none; }
+.etapes .num { position: static; display: block; font-family: var(--titre); font-weight: 500; font-size: 40px; line-height: 1; color: var(--miel); margin-bottom: 14px; }
+.etapes li { padding: 24px 24px 22px; box-shadow: none; }
+.etapes li:hover { transform: none; box-shadow: none; }
+
+/* « Ce que vous recevez » et « Ce que nous cherchons » : une liste sobre avec des filets, pas des cartes. */
+.liste-recois { gap: 0; border-top: 1px solid var(--ligne); }
+.liste-recois li { background: none; border: 0; border-bottom: 1px solid var(--ligne); border-radius: 0; padding: 18px 2px; gap: 18px; }
+.liste-recois li:hover { transform: none; box-shadow: none; }
+.liste-recois li > [data-ico], .liste-recois li > .cat-ico { width: auto; height: auto; background: none; border-radius: 0; color: var(--miel); margin-top: 3px; }
+.section.douce .liste-recois, .section.douce .liste-recois li { border-color: #d9d1b6; }
+
+/* Page Éclaireurs : même olive que le reste, plus de corail. */
+.section.sombre { background: var(--encre); }
+.section.sombre .surtitre { color: #d9b77a; }
+.regles-qualite li { background: rgba(255, 253, 247, .05); border-color: rgba(255, 253, 247, .12); }
+.regles-qualite li > span { width: auto; height: auto; background: none; border-radius: 0; color: #d9b77a; justify-content: start; }
+.gain-ico { width: auto; height: auto; background: none; border-radius: 0; justify-content: start; color: var(--miel); margin-bottom: 10px; }
+.gain.hi { background: var(--accent); border-color: var(--accent); }
+.gain.hi .gain-ico { background: none; color: #f3e6cc; }
+.gain.hi small { color: #f3e6cc; }
+.gain small { color: var(--miel); }
+.chiffres-int b { font-family: var(--titre); font-weight: 500; }
+.rassure-liste .ico { color: var(--miel); }
+.champ-s input:focus, .champ-s select:focus, .champ-s textarea:focus { box-shadow: 0 0 0 3px rgba(102, 98, 56, .15); }
+.carte-form { box-shadow: 0 24px 60px rgba(42, 40, 28, .08); }
+.erreur-envoi { background: #f6e3dc; }
+.merci-ico { background: var(--accent-fond); color: var(--accent); }
+
+/* Pied de page : lien vers la politique de confidentialité. */
+.pied-liens { display: inline-flex; flex-wrap: wrap; gap: 4px 0; }
+
+/* ---------- Page « Politique de confidentialité » ---------- */
+.legal { padding: clamp(48px, 7vw, 88px) 0 clamp(56px, 8vw, 96px); }
+.legal h1 { font-family: var(--titre); font-weight: 500; font-size: clamp(36px, 5vw, 52px); line-height: 1.06; letter-spacing: -.015em; }
+.legal .maj { margin-top: 10px; color: var(--doux); font-size: 15px; }
+.legal h2 { font-family: var(--titre); font-weight: 500; font-size: 26px; line-height: 1.2; margin: 40px 0 10px; }
+.legal p, .legal li { color: var(--doux); max-width: 66ch; }
+.legal p + p { margin-top: 12px; }
+.legal ul { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.legal b { color: var(--encre); }
+.legal a { text-decoration: underline; text-underline-offset: 3px; color: var(--encre); }
+.legal .bi > span { display: block; }
+.carte-form .consentement { font-size: 14px; color: var(--doux); margin: -4px 0 0; }
+.carte-form .consentement a { color: var(--encre); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+/* Les trois promesses de l'inscription : une ligne de texte, sans coches. */
+.rassure-liste { display: flex; flex-wrap: wrap; gap: 4px 0; font-weight: 600; color: var(--encre); }
+.rassure-liste li { gap: 0; }
+.rassure-liste li > .ico { display: none; }
+.rassure-liste li + li::before { content: '·'; margin: 0 10px; color: var(--miel); }
+@media (max-width: 560px) {
+  .rassure, .rassure-liste { flex-direction: column; gap: 4px; }
+  .rassure li + li::before, .rassure-liste li + li::before { content: none; }
+}
+/* Étapes : pas trois cartes identiques en rangée ; trois colonnes ouvertes, séparées par un filet. */
+.etapes { gap: 0 40px; }
+.etapes li { background: none; border: 0; border-top: 1px solid #d9d1b6; border-radius: 0; padding: 22px 0 8px; }
+@media (max-width: 860px) { .etapes li { padding: 22px 0 18px; } }
+.legal ul + p { margin-top: 14px; }
+.gain b { font-family: var(--titre); font-weight: 500; font-size: 34px; letter-spacing: -.01em; }

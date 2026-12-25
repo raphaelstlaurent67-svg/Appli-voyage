@@ -778,7 +778,7 @@ function blocAFaire() {
     du > 0 && carte('#/contributeurs/paiements', 'wallet', formatArgent(du), 'à payer', 'Missions terminées', true),
   ].filter(Boolean);
   if (cartes.length) return `<div class="a-faire-grille">${cartes.join('')}</div>`;
-  return `<div class="astuces">${icone('sparkles', { taille: 16 })}<span><b>Astuce :</b> <kbd>Ctrl</kbd> <kbd>K</kbd> pour tout trouver, <b>clic droit</b> sur n'importe quoi pour ses actions, <kbd>?</kbd> pour les raccourcis.</span></div>`;
+  return `<div class="astuces">${icone('lightbulb', { taille: 16 })}<span><b>Astuce :</b> <kbd>Ctrl</kbd> <kbd>K</kbd> pour tout trouver, <b>clic droit</b> sur n'importe quoi pour ses actions, <kbd>?</kbd> pour les raccourcis.</span></div>`;
 }
 
 function pageAccueil() {
@@ -1786,7 +1786,7 @@ function htmlClient(v, mode, contact) {
             ${cache ? `<p class="c-cache">${icone('lock', { taille: 13 })}<span>Nom, adresse et conseils dans l'itinéraire complet</span></p>` : `
               <p class="c-genre">${esc(genre)}${e.prix ? `, ${dollars(e.prix)}` : ''}</p>
               ${e.description ? `<p class="c-desc">${esc(e.description)}</p>` : ''}
-              ${it.noteClient ? `<p class="c-conseil">${icone('sparkles', { taille: 14 })}<span>${esc(it.noteClient)}</span></p>` : ''}
+              ${it.noteClient ? `<p class="c-conseil">${icone('message-circle', { taille: 14 })}<span>${esc(it.noteClient)}</span></p>` : ''}
               ${e.adresse ? `<p class="c-petit">${esc(e.adresse)}</p>` : ''}
               ${liens ? `<p class="c-liens">${liens}</p>` : ''}`}
           </div>
