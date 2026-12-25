@@ -646,3 +646,33 @@ html.arrivee-photo body::after {
 .suite li:nth-child(2) { animation-delay: .12s; }
 .suite li:nth-child(3) { animation-delay: .24s; }
 @media (prefers-reduced-motion: reduce) { .suite li { animation: none; } }
+
+/* ---------- Une seule identité avec le site : palette « Olive et miel » (2026-12-25) ----------
+   Le site est olive et miel depuis le 27 novembre ; la fiche était restée corail. Même famille de couleurs partout,
+   toutes les teintes tirées de la même olive, ombres teintées (jamais grises). */
+:root {
+  --encre: #2a281c; --doux: #5f5c4c; --pale: #6f6b58; --ligne: #e4ddc6; --ligne-forte: #d3caac;
+  --fond: #f7f4ea; --creux: #efe9d6; --carte: #fffdf7;
+  --accent: #666238; --accent-fonce: #2a281c; --accent-fond: #ebe5cf; --miel: #b98a3e;
+}
+.bas { background: linear-gradient(180deg, rgba(247, 244, 234, 0), var(--fond) 26%); }
+.bouton:hover { background: #3a3826; }
+.marque::after { background: var(--miel); }
+.idee.choisie { color: var(--encre); }
+.roue { border-color: rgba(102, 98, 56, .25); border-top-color: var(--accent); }
+.vedette { background: var(--encre); box-shadow: 0 18px 40px rgba(42, 40, 28, .2); }
+.vedette.n0 .vedette-photos { background: var(--accent); }
+.carte-resume { box-shadow: 0 12px 32px rgba(42, 40, 28, .08); }
+.cr-haut { background: var(--encre); border-bottom-color: var(--miel); }
+.cr-haut.photo { background: linear-gradient(180deg, rgba(42, 40, 28, .35), rgba(42, 40, 28, .82)), var(--photo) center / cover, var(--encre); }
+.merci.attente .merci-ico { background: #f3e6cc; color: #7a5a22; }
+.recherche:focus-within, .duree-boite:focus-within, .champ input:focus, .champ textarea:focus { box-shadow: 0 0 0 3px rgba(102, 98, 56, .14); }
+@media (min-width: 900px) {
+  body { background: var(--encre); }
+  .decor { background: var(--encre); }
+  .fiche { box-shadow: 0 0 60px rgba(20, 19, 12, .3); }
+}
+
+/* Consentement (Loi 25) : une ligne simple sous les coordonnées, avec le lien vers la politique. */
+.consentement { margin: 18px 0 0; font-size: 14px; line-height: 1.5; color: var(--doux); }
+.consentement a { color: var(--encre); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

@@ -96,7 +96,9 @@ const prenomClient = CLIENT.split(/\s+/)[0] || '';
 const REQUIS = '<span class="requis" aria-hidden="true">*</span>';
 // Les destinations les plus demandées ; les autres se trouvent avec la recherche.
 const POPULAIRES = ['Japon', 'Italie', 'Thaïlande', 'France', 'Grèce', 'Portugal', 'Espagne', 'Islande', 'Mexique', 'Costa Rica', 'Pérou', 'Vietnam', 'Corée du Sud', 'Indonésie', 'Maroc', 'Cuba', 'République dominicaine', 'États-Unis'];
-const COULEURS = ['#f0532f', '#2f80ed', '#16a34a', '#a855f7', '#e8a20c', '#0ea5a4', '#db2777', '#64748b'];
+// Couleurs des pays (calendrier, trajet, résumé) : des tons de terre de la même famille que l'olive du site,
+// assez différents pour se distinguer, jamais l'arc-en-ciel criard.
+const COULEURS = ['#666238', '#b98a3e', '#3f6b57', '#a45a3c', '#4d5f78', '#7a4d63', '#a37a1f', '#6e6658'];
 // Pour qui ne sait pas encore où aller : une région suffit (nom français gardé, nom anglais affiché).
 const REGIONS = [
   ['Asie', 'Asia'], ['Europe', 'Europe'], ['Caraïbes', 'Caribbean'], ['Amérique latine', 'Latin America'],
@@ -162,6 +164,7 @@ const TXT = {
     source: 'Comment nous avez-vous connus ?', sources: { instagram: 'Instagram', facebook: 'Facebook', google: 'Google', bouche: 'Bouche à oreille', courriel: 'Courriel ou appel', autre: 'Autre' },
     sourceAutre: 'Précisez', sourceAutreEx: 'Par exemple : un ami, un événement',
     tel: 'Téléphone', message: 'Précisions', messageEx: 'Allergies, mobilité, ce que vous voulez éviter, une surprise à préparer…',
+    consentement: 'En envoyant cette demande, vous acceptez que nous utilisions ces renseignements uniquement pour préparer votre voyage.', politique: 'Politique de confidentialité',
     introToi: 'Nous vous répondons sous 12 heures avec une première proposition, sans frais ni engagement.',
     ecrisNom: 'Écrivez votre nom pour que l’on sache à qui répondre', ecrisCourriel: 'Écrivez votre courriel ou votre téléphone pour recevoir la réponse',
     monVoyage: 'Demande de voyage', voyageursN: (n) => (n > 1 ? 'voyageurs' : 'voyageur'),
@@ -234,6 +237,7 @@ const TXT = {
     source: 'How did you hear about us?', sources: { instagram: 'Instagram', facebook: 'Facebook', google: 'Google', bouche: 'Word of mouth', courriel: 'Email or call', autre: 'Other' },
     sourceAutre: 'Please specify', sourceAutreEx: 'For example: a friend, an event',
     tel: 'Phone', message: 'Additional details', messageEx: 'Allergies, mobility, things to avoid, a surprise to prepare…',
+    consentement: 'By sending this request, you agree that we use this information only to prepare your trip.', politique: 'Privacy policy',
     introToi: 'We reply within 12 hours with a first proposal, free and with no commitment.',
     ecrisNom: 'Enter your name so we know who to reply to', ecrisCourriel: 'Enter your email or phone to receive our reply',
     monVoyage: 'Trip request', voyageursN: (n) => (n > 1 ? 'travellers' : 'traveller'),
@@ -878,7 +882,7 @@ function etapeStyle(zone) {
       <p class="petit-titre premier">${t().occasion} <span class="facultatif">${t().optionnel}</span></p>
       <div class="puces occasions" role="radiogroup" aria-label="${esc(t().occasion)}">${OCCASIONS.map((o) => `
         <button type="button" class="puce ${d.occasion === o[0] ? 'choisie' : ''}" data-occasion="${o[0]}" role="radio" aria-checked="${d.occasion === o[0]}">${icone(o[3], { taille: 16 })}${esc(libelle(o))}</button>`).join('')}</div>
-      ${t().bravo[d.occasion] ? `<p class="bravo ${neuf.bravo ? 'nouveau' : ''}" role="status">${icone('sparkles', { taille: 16 })}<span>${esc(t().bravo[d.occasion])}</span></p>` : ''}
+      ${t().bravo[d.occasion] ? `<p class="bravo ${neuf.bravo ? 'nouveau' : ''}" role="status">${icone('heart', { taille: 16 })}<span>${esc(t().bravo[d.occasion])}</span></p>` : ''}
       <p class="petit-titre">${t().style} ${REQUIS}</p>
       <div class="styles">${STYLES.map(([k, ico, prix]) => `
         <button class="style-carte ${d.style === k ? 'choisi' : ''}" data-style="${k}" aria-pressed="${d.style === k}">
@@ -1002,6 +1006,7 @@ function etapeToi(zone) {
     <p class="petit-titre">${t().source}</p>
     <div class="grille-sources" role="radiogroup">${Object.entries(t().sources).map(([k, nom]) => `<button type="button" class="${d.source === k ? 'choisi' : ''}" data-source="${k}" role="radio" aria-checked="${d.source === k}">${esc(nom)}</button>`).join('')}</div>
     <label class="champ source-autre" ${d.source === 'autre' ? '' : 'hidden'}><span class="vh">${t().sourceAutre}</span><input data-champ="sourceAutre" value="${esc(d.sourceAutre || '')}" maxlength="120" enterkeyhint="done" placeholder="${esc(t().sourceAutreEx)}"></label>
+    <p class="consentement">${t().consentement} <a href="site/confidentialite.html?lang=${d.langue}" target="_blank" rel="noopener">${t().politique}</a></p>
     ${carteResume()}`;
   zone.querySelectorAll('[data-source]').forEach((b) => {
     b.onclick = () => {
@@ -1152,9 +1157,9 @@ async function imageResume() {
   const hautHeader = yStats + 132 + P - M;
   actions.unshift(() => {
     const g = x.createLinearGradient(M, M, W - M, M + hautHeader);
-    g.addColorStop(0, '#2b2622'); g.addColorStop(1, '#1d1b19');
+    g.addColorStop(0, '#2a281c'); g.addColorStop(1, '#2a281c');
     x.save(); rond(M, M, W - 2 * M, hautHeader, [40, 40, 0, 0]); x.fillStyle = g; x.fill(); x.restore();
-    x.fillStyle = '#f0532f'; x.fillRect(M, M + hautHeader - 6, W - 2 * M, 6);
+    x.fillStyle = '#b98a3e'; x.fillRect(M, M + hautHeader - 6, W - 2 * M, 6);
   });
   y = M + hautHeader + 36;
 
@@ -1162,19 +1167,19 @@ async function imageResume() {
   lignesPays().forEach((p, i) => {
     const yy = y;
     actions.push(() => { x.beginPath(); x.arc(gauche + 12, yy + (p.dates ? 24 : 34), 12, 0, Math.PI * 2); x.fillStyle = p.couleur; x.fill(); });
-    texte(p.nom, gauche + 44, yy + (p.dates ? 36 : 46), 700, 36, '#1d1b19');
-    if (p.dates) texte(p.dates, gauche + 44, yy + 76, 500, 28, '#6b655f');
+    texte(p.nom, gauche + 44, yy + (p.dates ? 36 : 46), 700, 36, '#2a281c');
+    if (p.dates) texte(p.dates, gauche + 44, yy + 76, 500, 28, '#5f5c4c');
     if (p.duree) texte(t().nuitsTxt(p.duree), W - M - P, yy + 50, 700, 30, p.couleur, 'right');
     y += p.dates ? 108 : 76;
-    if (i < d.pays.length - 1) { const ly = y - 14; actions.push(() => { x.fillStyle = '#ebe6df'; x.fillRect(gauche, ly, L, 2); }); }
+    if (i < d.pays.length - 1) { const ly = y - 14; actions.push(() => { x.fillStyle = '#e4ddc6'; x.fillRect(gauche, ly, L, 2); }); }
   });
-  const paragraphe = (txt, couleur = '#6b655f') => { police(500, 28); for (const l of couper(txt, L)) { y += 40; texte(l, gauche, y, 500, 28, couleur); } };
-  const titreBloc = (txt) => { y += 46; texte(txt.toUpperCase(), gauche, y, 700, 24, '#a19a92'); y += 4; };
+  const paragraphe = (txt, couleur = '#5f5c4c') => { police(500, 28); for (const l of couper(txt, L)) { y += 40; texte(l, gauche, y, 500, 28, couleur); } };
+  const titreBloc = (txt) => { y += 46; texte(txt.toUpperCase(), gauche, y, 700, 24, '#8a8670'); y += 4; };
   if (d.mode === 'total' && d.pays.length > 1) { paragraphe(d.repartition.trim() || t().jeTeLaisse); y += 16; }
 
   titreBloc(t().voyageurs);
-  paragraphe(`${texteVoyageurs()}${d.enfants && d.agesEnfants.trim() ? ` (${d.agesEnfants.trim()})` : ''}`, '#1d1b19');
-  detailsVoyage().forEach(([e, v]) => { titreBloc(e); paragraphe(v, '#1d1b19'); });
+  paragraphe(`${texteVoyageurs()}${d.enfants && d.agesEnfants.trim() ? ` (${d.agesEnfants.trim()})` : ''}`, '#2a281c');
+  detailsVoyage().forEach(([e, v]) => { titreBloc(e); paragraphe(v, '#2a281c'); });
 
   // Les envies, en petites étiquettes avec le nombre dans un rond
   const envies = enviesChoisies();
@@ -1188,25 +1193,25 @@ async function imageResume() {
       const bx = ex;
       const by = y;
       actions.push(() => {
-        rond(bx, by, w, 60, 30); x.fillStyle = '#fdeee9'; x.fill();
-        x.beginPath(); x.arc(bx + w - 30, by + 30, 20, 0, Math.PI * 2); x.fillStyle = '#f0532f'; x.fill();
+        rond(bx, by, w, 60, 30); x.fillStyle = '#ebe5cf'; x.fill();
+        x.beginPath(); x.arc(bx + w - 30, by + 30, 20, 0, Math.PI * 2); x.fillStyle = '#666238'; x.fill();
       });
-      texte(e.nom, bx + 28, by + 40, 600, 28, '#1d1b19');
+      texte(e.nom, bx + 28, by + 40, 600, 28, '#2a281c');
       texte(String(e.n), bx + w - 30, by + 39, 800, 24, '#fff', 'center');
       ex += w + 12;
     }
     y += 60;
     const idees = envies.flatMap((e) => e.idees);
-    if (idees.length) { y += 6; idees.forEach((i2) => paragraphe(`·  ${i2}`, '#1d1b19')); }
+    if (idees.length) { y += 6; idees.forEach((i2) => paragraphe(`·  ${i2}`, '#2a281c')); }
   }
   const inc = incontournables();
   if (inc.length) {
     titreBloc(t().aVoirCourt);
-    for (const i2 of inc) { paragraphe(`${i2.nom ? `${i2.nom}${deuxPoints()} ` : ''}${i2.txt}`, '#1d1b19'); y += 6; }
+    for (const i2 of inc) { paragraphe(`${i2.nom ? `${i2.nom}${deuxPoints()} ` : ''}${i2.txt}`, '#2a281c'); y += 6; }
   }
   const basCarte = y + P - 10;
 
-  x.fillStyle = '#faf8f5'; x.fillRect(0, 0, W, c.height);
+  x.fillStyle = '#f7f4ea'; x.fillRect(0, 0, W, c.height);
   x.save(); x.shadowColor = 'rgba(0,0,0,.08)'; x.shadowBlur = 40; x.shadowOffsetY = 10;
   rond(M, M, W - 2 * M, basCarte - M, 40); x.fillStyle = '#fff'; x.fill(); x.restore();
   actions.forEach((f) => f());

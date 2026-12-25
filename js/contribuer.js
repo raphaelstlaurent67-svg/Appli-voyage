@@ -12,7 +12,7 @@ import * as premium from './premium.js';
 const TXT = {
   en: {
     bienvenue: 'Scout the places worth the trip.',
-    bienvenueTxt: 'Photograph the places worth the trip. Every place counts toward your mission.',
+    bienvenueTxt: 'A photo, a category and a few words per place. Every place counts toward your mission.',
     tonNom: 'Your name', commencer: 'Begin',
     bonjour: (n) => `Hello ${n}`,
     resume: (n, a) => (n ? `${n} place${n > 1 ? 's' : ''} on your map${a ? `, ${a} not sent yet` : ''}` : 'Your map is empty. Start with one place.'),
@@ -47,7 +47,7 @@ const TXT = {
   },
   fr: {
     bienvenue: 'Repérez les endroits qui valent le voyage.',
-    bienvenueTxt: 'Photographiez les endroits qui valent le détour. Chaque endroit compte pour votre mission.',
+    bienvenueTxt: 'Une photo, la catégorie et quelques mots par endroit. Chaque endroit compte pour votre mission.',
     tonNom: 'Votre nom', commencer: 'Commencer',
     bonjour: (n) => `Bonjour ${n}`,
     resume: (n, a) => (n ? `${n} endroit${n > 1 ? 's' : ''} sur votre carte${a ? `, dont ${a} à envoyer` : ''}` : 'Votre carte est vide. Commencez par un endroit.'),

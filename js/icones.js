@@ -160,7 +160,7 @@ export function icone(nom, { taille = 20, classe = '', epaisseur = 2 } = {}) {
 // Une icône par catégorie (remplace les émojis dans l'affichage).
 export const ICONE_CATEGORIE = {
   hebergement: 'bed-double', restos: 'utensils', sport: 'dumbbell', visites: 'landmark',
-  experiences: 'sparkles', nuit: 'martini', trajets: 'train-front', autre: 'map-pin',
+  experiences: 'ticket', nuit: 'martini', trajets: 'train-front', autre: 'map-pin',
 };
 export const iconeCat = (cle, options) => icone(ICONE_CATEGORIE[cle] || 'map-pin', options);
 

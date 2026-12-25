@@ -1,10 +1,10 @@
-/* Appli des contributeurs : sombre et sobre, une seule couleur chaude. Pensée pour le cellulaire. */
+/* Appli des éclaireurs : sombre et sobre, une seule couleur chaude (le miel du site). Pensée pour le cellulaire. */
 @font-face { font-family: 'Figtree'; src: url('../fonts/figtree.woff2') format('woff2'); font-weight: 300 900; font-display: swap; }
 
 :root {
-  --fond: #14110f; --surface: #1d1916; --surface-2: #26211d; --ligne: #332c27;
-  --encre: #f3ece4; --doux: #a89d92; --pale: #6f665e;
-  --accent: #e9a86a; --accent-encre: #1a120b; --danger: #e5694f;
+  --fond: #14130d; --surface: #1b1a13; --surface-2: #232219; --ligne: #333126;
+  --encre: #f4f0e4; --doux: #b4ae98; --pale: #87826c;
+  --accent: #cf9f4f; --accent-encre: #1c1a10; --danger: #e07a5f;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -34,7 +34,7 @@ button { cursor: pointer; }
 .langue button.choisi { background: var(--fond); color: var(--encre); }
 
 /* Bienvenue */
-.bienvenue { min-height: calc(100vh - 60px); display: grid; grid-template-rows: auto 1fr; }
+.bienvenue { min-height: calc(100vh - 60px); min-height: calc(100svh - 60px); display: grid; grid-template-rows: auto 1fr; }
 .bienvenue .langue { justify-self: end; }
 .bienvenue-corps { align-self: center; display: grid; gap: 18px; padding: 40px 0; }
 .sceau { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--accent); color: var(--accent); }
@@ -119,3 +119,9 @@ button { cursor: pointer; }
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 input, textarea, [contenteditable], .selectionnable { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 img { -webkit-user-drag: none; }
+
+/* Titres en serif (Newsreader), comme le site, la fiche de demande et la page « Mon voyage ». */
+@font-face { font-family: 'Newsreader'; src: url('../fonts/newsreader.woff2') format('woff2'); font-weight: 400 600; font-display: swap; }
+.bienvenue h1, .tete h1 { font-family: 'Newsreader', Georgia, serif; font-weight: 500; letter-spacing: -.01em; }
+.bienvenue h1 { font-size: clamp(34px, 9vw, 44px); line-height: 1.04; }
+.tete h1 { font-size: 28px; }

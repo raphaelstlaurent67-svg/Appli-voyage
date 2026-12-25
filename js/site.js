@@ -60,7 +60,7 @@ const TXT = {
     faqAstuce: 'Touchez une carte pour voir la réponse.', faqAstuceOrdi: 'Passez la souris sur une carte pour voir la réponse.',
     voirReponse: 'Voir la réponse',
     retourner: 'Retourner',
-    pied: 'Itinéraires de voyage sur mesure', credits: 'Photos : Unsplash', contrib: 'Devenir éclaireur', voirExemple: 'Voir un exemple',
+    pied: 'Itinéraires de voyage sur mesure', confid: 'Confidentialité', credits: 'Photos : Unsplash', contrib: 'Devenir éclaireur', voirExemple: 'Voir un exemple',
   },
   en: {
     navComment: 'Our approach', navRecois: 'What you get', navFaq: 'Questions', navQui: 'About me',
@@ -113,7 +113,7 @@ const TXT = {
     faqAstuce: 'Tap a card to see the answer.', faqAstuceOrdi: 'Hover over a card to see the answer.',
     voirReponse: 'See the answer',
     retourner: 'Flip back',
-    pied: 'Custom travel itineraries', credits: 'Photos: Unsplash', contrib: 'Become a scout', voirExemple: 'See an example',
+    pied: 'Custom travel itineraries', confid: 'Privacy', credits: 'Photos: Unsplash', contrib: 'Become a scout', voirExemple: 'See an example',
   },
 };
 

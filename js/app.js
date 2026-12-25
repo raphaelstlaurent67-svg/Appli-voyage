@@ -2761,7 +2761,7 @@ async function pageReglages() {
     <section class="section">
       <h2 class="section-titre">Apparence</h2>
       <ul class="liste-choix liste-reglages">
-        ${ligneReglage('#/outils/style', 'sparkles', 'Style', styleAppli.STYLES.find((x) => x.n === styleAppli.styleActuel())?.nom)}
+        ${ligneReglage('#/outils/style', 'palette', 'Style', styleAppli.STYLES.find((x) => x.n === styleAppli.styleActuel())?.nom)}
       </ul>
     </section>
 

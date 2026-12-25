@@ -7,8 +7,8 @@ import { MARQUE } from './marque.js';
 import { CONTACT, QUI_JE_SUIS as Q } from './contact.js';
 
 const TXT = {
-  fr: { surtitre: 'Qui je suis', cta: 'Demander mon voyage', ctaCourt: 'Commencer', appeler: 'Appeler', texto: 'Texto', accueil: 'Retour à l’accueil' },
-  en: { surtitre: 'About me', cta: 'Plan my trip', ctaCourt: 'Start', appeler: 'Call', texto: 'Text', accueil: 'Back to home' },
+  fr: { surtitre: 'Qui je suis', cta: 'Demander mon voyage', ctaCourt: 'Commencer', appeler: 'Appeler', texto: 'Texto', accueil: 'Retour à l’accueil', confid: 'Confidentialité' },
+  en: { surtitre: 'About me', cta: 'Plan my trip', ctaCourt: 'Start', appeler: 'Call', texto: 'Text', accueil: 'Back to home', confid: 'Privacy' },
 };
 
 let langue = 'fr';

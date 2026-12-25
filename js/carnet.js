@@ -704,7 +704,7 @@ document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !feuil
 
 // ---------- La petite fête de fin de soirée ----------
 function confettis(zone) {
-  const couleurs = ['#f4c88f', '#ff7a59', '#f4f0ea', '#e8a26a'];
+  const couleurs = ['#ecd4a0', '#cf9f4f', '#f4f0e4', '#b98a3e'];
   const boite = document.createElement('div');
   boite.className = 'confettis';
   boite.innerHTML = Array.from({ length: 26 }, (_, k) => `<i style="--x:${Math.round(Math.cos(k) * (60 + (k * 37) % 120))}px;--y:${-Math.round(80 + (k * 53) % 140)}px;--r:${(k * 47) % 360}deg;--d:${(k % 6) * 40}ms;background:${couleurs[k % 4]}"></i>`).join('');
@@ -793,7 +793,7 @@ async function rafraichir(livraison = false) {
     etat.donnees = await chargerDonnees();
     if (feuille.hidden && !['TEXTAREA', 'INPUT'].includes(document.activeElement?.tagName)) rendre();
     const apres = soirees().livres.length;
-    if (livraison && apres > avant) toast(`${icone('sparkles', { taille: 16 })} Vos sélections du soir sont arrivées`);
+    if (livraison && apres > avant) toast(`${icone('moon', { taille: 16 })} Vos sélections du soir sont arrivées`);
   } catch (_) { /* on garde ce qui est affiché */ }
 }
 
