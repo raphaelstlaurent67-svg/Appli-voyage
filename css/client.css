@@ -247,3 +247,36 @@
 .c-fin .c-boutons { justify-content: center; }
 .c-appel { flex-wrap: wrap; }
 .c-appel > .c-boutons { flex-basis: 100%; margin-top: 0 !important; }
+
+/* Memes tons que le site (olive et miel, fond lin) et titres en Newsreader.
+   Plus de couverture « orbes de couleur » : fond encre uni, filet miel. */
+.client {
+  --c-encre: #2a281c;
+  --c-doux: #625e4c;
+  --c-pale: #a29c84;
+  --c-ligne: #e7e0cb;
+  --c-fond: #f7f4ea;
+  --c-carte: #fffdf7;
+  --c-accent: #666238;
+  --c-accent-fond: #ece6d0;
+  --c-miel: #b98a3e;
+}
+.page-client-seule { background: #f7f4ea; }
+.c-couv { background: var(--c-encre); }
+.c-couv.sans { background: var(--c-encre); border-bottom: 3px solid var(--c-miel); }
+.c-couv.sans::after { background: none; }
+.c-couv::after { background: linear-gradient(180deg, rgba(42, 40, 28, 0.05) 30%, rgba(42, 40, 28, 0.72)); }
+.c-couv h1, .c-jour-tete h3, .c-texte h4, .s-choix h3 { font-family: 'Newsreader', Georgia, 'Times New Roman', serif; font-weight: 500; letter-spacing: -0.01em; }
+.c-couv h1 { font-weight: 500; }
+.c-intro, .c-desc { color: #45422f; }
+.c-appel { border-color: #ddd2b4; }
+.c-appel p { color: var(--c-doux); }
+.c-appel.bas .c-prix { color: #ecd4a0; }
+.c-jour-num { font-family: 'Newsreader', Georgia, serif; font-weight: 500; }
+.c-conseil { color: #4f4c2b; }
+.c-conseil .ico { color: var(--c-miel); }
+.s-titre { color: var(--c-miel); }
+.s-opt-photo, .s-rep-photo { background: #efe9d6; }
+.c-route li + li::before { border-top-color: #d6ccae; }
+.c-jour-num small { font-family: 'Figtree', system-ui, sans-serif; }
+.c-appel.bas { background: var(--c-encre); border-color: var(--c-encre); }
