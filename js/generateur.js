@@ -1876,7 +1876,7 @@ async function telechargerPage(v, mode, contact) {
     }
     const css = await (await fetch(new URL('../css/client.css', import.meta.url))).text();
     let police = '';
-    try { police = `@font-face{font-family:'Figtree';src:url(${await enDataUrl(await (await fetch(new URL('../fonts/figtree.woff2', import.meta.url))).blob())}) format('woff2');font-weight:300 900}`; } catch (_) { /* police du système */ }
+    try { police = `@font-face{font-family:'Figtree';src:url(${await enDataUrl(await (await fetch(new URL('../fonts/figtree.woff2', import.meta.url))).blob())}) format('woff2');font-weight:300 900}`; police += `@font-face{font-family:'Newsreader';src:url(${await enDataUrl(await (await fetch(new URL('../fonts/newsreader.woff2', import.meta.url))).blob())}) format('woff2');font-weight:400 600}`; } catch (_) { /* police du système */ }
     const page = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(titreClient(v))}</title><style>${police}${css}</style></head><body class="page-client-seule">${boite.innerHTML}</body></html>`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
@@ -2275,7 +2275,7 @@ async function envoyerSuivi(v, contact, partager) {
     }
     const css = await (await fetch(new URL('../css/client.css', import.meta.url))).text();
     let police = '';
-    try { police = `@font-face{font-family:'Figtree';src:url(${await enDataUrl(await (await fetch(new URL('../fonts/figtree.woff2', import.meta.url))).blob())}) format('woff2');font-weight:300 900}`; } catch (_) { /* police du système */ }
+    try { police = `@font-face{font-family:'Figtree';src:url(${await enDataUrl(await (await fetch(new URL('../fonts/figtree.woff2', import.meta.url))).blob())}) format('woff2');font-weight:300 900}`; police += `@font-face{font-family:'Newsreader';src:url(${await enDataUrl(await (await fetch(new URL('../fonts/newsreader.woff2', import.meta.url))).blob())}) format('woff2');font-weight:400 600}`; } catch (_) { /* police du système */ }
     const page = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(titreClient(v))}</title><style>${police}${css}</style></head><body class="page-client-seule">${boite.innerHTML}<script>(${scriptSuivi.toString()})(document);</script></body></html>`;
     const nom = `suivi-${sansAccents(v.titre).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'voyage'}.html`;
     const fichier = new File([page], nom, { type: 'text/html' });

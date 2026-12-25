@@ -983,3 +983,4 @@ a.tile:focus-visible, tr.cliquable:focus-visible { outline: 2px solid var(--ac);
 /* Premium (css/premium.css) : la mascotte et les messages prennent les couleurs du Studio. */
 .app .mascotte { color: var(--ac); --encre: var(--tx); --doux: var(--dim); }
 .vide-bloc .mascotte { margin-bottom: 4px; }
+@font-face { font-family: 'Newsreader'; src: url('../fonts/newsreader.woff2') format('woff2'); font-weight: 400 600; font-display: swap; }
