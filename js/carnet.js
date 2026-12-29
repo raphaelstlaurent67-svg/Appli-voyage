@@ -222,8 +222,12 @@ function periode(d) {
 function compteARebours(date) {
   const s = Math.max(0, Math.floor((new Date(date) - Date.now()) / 1000));
   if (s >= 48 * 3600) return `${Math.round(s / 86400)} jours`;
-  const deux = (n) => String(n).padStart(2, '0');
-  return `${deux(Math.floor(s / 3600))}:${deux(Math.floor(s / 60) % 60)}:${deux(s % 60)}`;
+  // Heures et minutes seulement : des secondes qui défilent attirent l'œil pour rien.
+  const h = Math.floor(s / 3600);
+  const m = Math.ceil((s % 3600) / 60);
+  if (h === 0) return `${Math.max(1, m)} min`;
+  if (m === 60) return `${h + 1} h`;
+  return `${h} h ${String(m).padStart(2, '0')}`;
 }
 
 // ---------- Les soirées ----------

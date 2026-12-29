@@ -95,7 +95,8 @@ const CLE_BROUILLON = LIEN ? `brouillonDemande:l:${LIEN.id}` : CLIENT ? `brouill
 const prenomClient = CLIENT.split(/\s+/)[0] || '';
 const REQUIS = '<span class="requis" aria-hidden="true">*</span>';
 // Les destinations les plus demandées ; les autres se trouvent avec la recherche.
-const POPULAIRES = ['Japon', 'Italie', 'Thaïlande', 'France', 'Grèce', 'Portugal', 'Espagne', 'Islande', 'Mexique', 'Costa Rica', 'Pérou', 'Vietnam', 'Corée du Sud', 'Indonésie', 'Maroc', 'Cuba', 'République dominicaine', 'États-Unis'];
+// Huit pays seulement : moins de choses à lire d'un coup. La recherche trouve tous les autres.
+const POPULAIRES = ['Japon', 'Italie', 'France', 'Grèce', 'Portugal', 'Espagne', 'Thaïlande', 'Mexique'];
 // Couleurs des pays (calendrier, trajet, résumé) : des tons de terre de la même famille que l'olive du site,
 // assez différents pour se distinguer, jamais l'arc-en-ciel criard.
 const COULEURS = ['#666238', '#b98a3e', '#3f6b57', '#a45a3c', '#4d5f78', '#7a4d63', '#a37a1f', '#6e6658'];
@@ -167,6 +168,7 @@ const TXT = {
     consentement: 'En envoyant cette demande, vous acceptez que nous utilisions ces renseignements uniquement pour préparer votre voyage.', politique: 'Politique de confidentialité',
     introToi: 'Nous vous écrivons sous 12 heures pour fixer un premier appel, sans frais ni engagement.',
     ecrisNom: 'Écrivez votre nom pour que l’on sache à qui répondre', ecrisCourriel: 'Écrivez votre courriel ou votre téléphone pour recevoir la réponse',
+    dureeFlexible: 'Durée flexible', styleADefinir: 'Style à définir',
     monVoyage: 'Demande de voyage', voyageursN: (n) => (n > 1 ? 'voyageurs' : 'voyageur'),
     adultesN: (n) => `${n} adulte${n > 1 ? 's' : ''}`, enfantsN: (n) => `${n} enfant${n > 1 ? 's' : ''}`,
     destinationAVoir: 'Destination à définir ensemble', dureeTotale: 'Durée', departLe: (x) => `Départ : ${x}`, datesAVoir: 'Dates à préciser',
@@ -240,6 +242,7 @@ const TXT = {
     consentement: 'By sending this request, you agree that we use this information only to prepare your trip.', politique: 'Privacy policy',
     introToi: 'We’ll write to you within 12 hours to set up a first call, free and with no commitment.',
     ecrisNom: 'Enter your name so we know who to reply to', ecrisCourriel: 'Enter your email or phone to receive our reply',
+    dureeFlexible: 'Flexible length', styleADefinir: 'Style to be decided',
     monVoyage: 'Trip request', voyageursN: (n) => (n > 1 ? 'travellers' : 'traveller'),
     adultesN: (n) => `${n} adult${n > 1 ? 's' : ''}`, enfantsN: (n) => `${n} child${n > 1 ? 'ren' : ''}`,
     destinationAVoir: 'Destination to decide together', dureeTotale: 'Length', departLe: (x) => `Departure: ${x}`, datesAVoir: 'Dates to confirm',
@@ -1076,6 +1079,13 @@ const statsResume = () => {
   ];
 };
 
+// Durée et style sur une seule ligne de texte (les voyageurs sont déjà plus bas).
+const ligneResume = () => {
+  const total = totalJours();
+  const duree = plageChoisie() ? t().plageJours(...plageChoisie()) : total ? t().jours(total) : t().dureeFlexible;
+  return [duree, d.style ? t().styles[d.style] : t().styleADefinir].join(' · ');
+};
+
 function carteResume() {
   const envies = enviesChoisies();
   const inc = incontournables();
@@ -1086,7 +1096,7 @@ function carteResume() {
         <p class="cr-sur">${t().monVoyage}${d.nom.trim() ? `, ${esc(d.nom.trim())}` : ''}</p>
         <h2>${esc(titreDestination())}</h2>
         <p class="cr-dates">${icone('calendar', { taille: 16 })} ${esc(sousTitreDates())}</p>
-        <div class="cr-stats">${statsResume().map(([v, l], i) => `<div><b class="${i === 2 || v.length > 6 ? 'mot' : ''}">${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
+        <p class="cr-ligne">${esc(ligneResume())}</p>
       </div>
       ${d.pays.length ? `<ol class="cr-pays">${lignesPays().map((x) => `
         <li style="--c:${x.couleur}"><i></i><span><b>${esc(x.nom)}</b>${x.dates ? `<small>${esc(x.dates)}</small>` : ''}</span>${x.duree ? `<em>${esc(t().nuitsTxt(x.duree))}</em>` : ''}</li>`).join('')}

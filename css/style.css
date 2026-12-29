@@ -1002,3 +1002,17 @@ html.change-style body, html.change-style body * { transition: background-color 
 .carte-apercu .carte-corps { padding: 10px 12px; }
 @keyframes monter-apercu { from { transform: translateY(16px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .carte-apercu { animation: none; } }
+
+/* ---------- 2026-12-29 : moins de choses qui tapent à l'œil ----------
+   Raph : « quand il y a trop de choses pour les yeux, je veux juste que ce soit simple ».
+   Le rappel de sauvegarde n'est plus une bande jaune, les monnaies sont de petites pastilles
+   sur une ligne (le code suffit), et les notes privées ne sont plus surlignées en jaune. */
+.alerte { background: var(--surface-2); color: var(--encre); border: 1px solid var(--bordure); padding: 12px 14px; }
+.alerte > .ico:first-child { color: var(--doux); }
+.puces-devises { display: flex; flex-wrap: wrap; gap: 8px; }
+.puce-devise { flex-direction: row; align-items: center; padding: 8px 16px; border-radius: 999px; font-weight: 700; }
+.puce-devise small { display: none; }
+.puce-devise.autre { border-style: solid; color: var(--doux); }
+.champ-prive textarea { background: var(--surface-2); border-color: var(--bordure); }
+.notes { background: var(--surface-2); }
+.puces-devises { margin-bottom: 6px; }

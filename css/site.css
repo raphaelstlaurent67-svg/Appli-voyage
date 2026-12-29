@@ -539,3 +539,23 @@ html .destination.fini:hover, html:not(.anime) .destination:hover { translate: 0
 @media (max-width: 860px) { .etapes li { padding: 22px 0 18px; } }
 .legal ul + p { margin-top: 14px; }
 .gain b { font-family: var(--titre); font-weight: 500; font-size: 34px; letter-spacing: -.01em; }
+
+/* ---------- 2026-12-29 : moins de choses qui tapent à l'œil ----------
+   Raph : « le problème des sites faits par l'IA, c'est trop de choses qui tapent à l'œil ».
+   L'accent miel est gardé pour ce qu'on peut toucher (boutons, liens). Le reste se calme :
+   plus de petit titre doré au-dessus de chaque titre, plus d'icônes décoratives dans les listes,
+   plus de numéros sur les cartes de questions, moins de grandes photos d'un coup. */
+.liste-recois li > [data-ico], .liste-recois li > .cat-ico { display: none; }
+.liste-recois li { padding: 16px 2px; }
+.etapes .num { font-size: 28px; color: var(--doux); opacity: .55; margin-bottom: 10px; }
+.carte-num { display: none; }
+/* Dix pays en photo à l'ordinateur, six au cellulaire : la recherche trouve tous les autres. */
+.destination.autre { display: none; }
+.destinations > .destination:nth-child(n+11) { display: none; }
+@media (max-width: 480px) { .destinations > .destination:nth-child(n+7) { display: none; } }
+.pas-decide { margin-top: 18px; }
+/* Éclaireurs : les règles de qualité en liste avec filets, sans boîtes ni icônes. */
+.regles-qualite { grid-template-columns: 1fr; gap: 0; border-top: 1px solid rgba(255, 253, 247, .14); }
+.regles-qualite li { background: none; border: 0; border-bottom: 1px solid rgba(255, 253, 247, .14); border-radius: 0; padding: 16px 2px; gap: 4px; }
+.regles-qualite li > span { display: none; }
+.chiffres-int b { color: var(--encre); }
