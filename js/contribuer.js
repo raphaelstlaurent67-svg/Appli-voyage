@@ -37,7 +37,6 @@ const TXT = {
     telecharge: 'File downloaded. Send it to Raph by message or email.',
     rienAEnvoyer: 'Nothing new to send',
     cats: { hebergement: 'Stay', restos: 'Food', visites: 'Sights', experiences: 'Experiences', nuit: 'Nightlife', sport: 'Sport', trajets: 'Transport', autre: 'Other' },
-    confirmeSuppr: 'Delete this place?',
     complexe: 'Complex route', complexeTxt: 'Several steps, or a place outside the city. Counts double.',
     trajetAide: 'Bus, metro, train, on foot? How long, how much, where to catch it.',
     ville100: (v) => `Complete ${v || 'your city'}`,
@@ -72,7 +71,6 @@ const TXT = {
     telecharge: 'Fichier téléchargé. Envoyez-le à Raph par message ou par courriel.',
     rienAEnvoyer: 'Rien de nouveau à envoyer',
     cats: { hebergement: 'Dormir', restos: 'Manger', visites: 'Visiter', experiences: 'Expériences', nuit: 'Sortir', sport: 'Sport', trajets: 'Transport', autre: 'Autre' },
-    confirmeSuppr: 'Supprimer cet endroit ?',
     complexe: 'Trajet complexe', complexeTxt: 'Plusieurs étapes, ou un endroit hors de la ville. Compte double.',
     trajetAide: 'Bus, métro, train, à pied ? Combien de temps, combien ça coûte, où le prendre.',
     ville100: (v) => `Compléter ${v || 'votre ville'}`,
@@ -107,7 +105,13 @@ const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let langue = 'en';
 const t = () => TXT[langue];
 // Message en bas (avec coche, erreur ou « Annuler ») : voir js/premium.js.
-const toast = premium.creerToast(document.getElementById('toast'));
+const toast = premium.creerToast(document.getElementById('toast'), { texteAnnuler: /^fr/i.test(navigator.language) ? 'Annuler' : 'Undo' });
+// Suppressions qui attendent leurs 5 s « Annuler » : faites tout de suite si on quitte la page.
+const masques = new Set();
+const enAttente = new Set();
+const viderEffacements = () => { for (const f of [...enAttente]) f(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') viderEffacements(); });
+window.addEventListener('pagehide', viderEffacements);
 // Une ville complète (comme dans le Studio) : 60 restos, 30 hébergements, 30 activités, 20 bars, 10 trajets.
 const CIBLES = [['restos', ['restos'], 60], ['hebergement', ['hebergement'], 30], ['activites', ['visites', 'experiences', 'sport'], 30], ['bars', ['nuit'], 20], ['trajets', ['trajets'], 10]];
 function progresVille(endroits) {
@@ -223,7 +227,7 @@ function villeAccueil(liste) {
     </section>`;
 }
 async function pageAccueil() {
-  const liste = (await tous('endroits')).sort((a, b) => (b.creeLe || '').localeCompare(a.creeLe || ''));
+  const liste = (await tous('endroits')).filter((e) => !masques.has(e.id)).sort((a, b) => (b.creeLe || '').localeCompare(a.creeLe || ''));
   const aEnvoyer = liste.filter((e) => !e.envoyeLe || e.modifieLe > e.envoyeLe);
   app.innerHTML = `
     <header class="tete">
@@ -391,10 +395,20 @@ async function pageFormulaire(id) {
 
   const supprimer = app.querySelector('#supprimer');
   if (supprimer) supprimer.onclick = async () => {
-    if (!confirm(t().confirmeSuppr)) return;
-    for (const p of existant.photos || []) await effacer('photos', p);
-    await effacer('endroits', existant.id);
-    toast(t().supprime);
+    // Pas de « Es-tu sûr ? » : l'endroit disparaît, « Annuler » reste 5 s, puis il est vraiment effacé.
+    premium.vibrer('fort');
+    const id = existant.id;
+    masques.add(id);
+    let fait = false;
+    const final = async () => {
+      if (fait) return;
+      fait = true; enAttente.delete(final);
+      for (const p of existant.photos || []) await effacer('photos', p);
+      await effacer('endroits', id);
+      masques.delete(id);
+    };
+    enAttente.add(final);
+    toast(t().supprime, { annuler: () => { if (fait) return; fait = true; enAttente.delete(final); masques.delete(id); router(); }, quandExpire: final });
     location.hash = '#/';
   };
 

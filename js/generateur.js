@@ -192,12 +192,12 @@ async function clientsPourVoyages() {
 }
 
 // Supprime le client partout (cell + Studio) : sa fiche, ses voyages, sa demande, sa page en ligne.
-async function supprimerClient(c) {
+async function supprimerClient(c, { voyages = etat.voyages, liens = etat.liens } = {}) {
   await db.effacerAvecTrace('carnets', c.id);
   etat.carnets = etat.carnets.filter((x) => x.id !== c.id);
   sync.marquer(sync.cheminCarnet(c.id));
-  for (const v of etat.voyages.filter((x) => x.carnetId === c.id)) await effacerEt('voyages', v.id);
-  for (const l of etat.liens.filter((x) => x.carnetId === c.id || x.id === c.lienId)) await liensDemande.oublierLien(l.id);
+  for (const v of voyages.filter((x) => x.carnetId === c.id)) await effacerEt('voyages', v.id);
+  for (const l of liens.filter((x) => x.carnetId === c.id || x.id === c.lienId)) await liensDemande.oublierLien(l.id);
   etat.liens = (await db.tous('liens')).filter((l) => !l.efface);
   carnets.retirerPage(c.id);
 }
@@ -869,14 +869,30 @@ function formulaireClient(c = null) {
   }, { ok: c ? 'Enregistrer' : 'Créer le client' });
 }
 
+// Supprimer sans fenêtre « Es-tu sûr ? » : ça disparaît tout de suite, une barre « Annuler » reste 5 s,
+// et c'est vraiment effacé ensuite (ou dès qu'on ferme le Studio).
+const effacementsEnAttente = new Set();
+function effacerAvecAnnuler(message, effacer, remettre, { redessiner = router } = {}) {
+  premium.vibrer('fort');
+  let fait = false;
+  const final = async () => { if (fait) return; fait = true; effacementsEnAttente.delete(final); await effacer(); };
+  effacementsEnAttente.add(final);
+  toast(message, { annuler: () => { if (fait) return; fait = true; effacementsEnAttente.delete(final); remettre(); redessiner(); }, quandExpire: final });
+}
+const viderEffacements = () => { for (const f of [...effacementsEnAttente]) f(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') viderEffacements(); });
+window.addEventListener('pagehide', viderEffacements);
+
 function confirmerSuppressionClient(c, apres = '#/clients') {
-  const n = voyagesDuClient(c).length;
-  ouvrirModale(`Supprimer ${esc(nomDuClient(c))} ?`, `<p>Le client est supprimé pour de bon, ici et sur le cell${n ? `, avec ${pluriel(n, 'son voyage', 'ses voyages')}` : ''}. Sa page en ligne ne s'ouvrira plus.</p><p class="aide">Pour le garder sans qu'il te dérange, choisis plutôt « Archiver ».</p>`, async () => {
-    await supprimerClient(c);
-    toast('Client supprimé');
-    if (location.hash === apres) router(); else location.hash = apres;
-    return true;
-  }, { ok: 'Supprimer', danger: true });
+  const avant = { carnets: etat.carnets, voyages: etat.voyages, liens: etat.liens };
+  etat.carnets = etat.carnets.filter((x) => x.id !== c.id);
+  etat.voyages = etat.voyages.filter((x) => x.carnetId !== c.id);
+  etat.liens = etat.liens.filter((x) => x.carnetId !== c.id && x.id !== c.lienId);
+  const nom = nomDuClient(c);
+  effacerAvecAnnuler(`${nom.length > 26 ? `${nom.slice(0, 25)}…` : nom} supprimé`,
+    () => supprimerClient(c, { voyages: avant.voyages, liens: avant.liens }),
+    () => { etat.carnets = etat.carnets.concat(c); etat.voyages = etat.voyages.concat(avant.voyages.filter((x) => x.carnetId === c.id)); etat.liens = etat.liens.concat(avant.liens.filter((x) => x.carnetId === c.id || x.id === c.lienId)); });
+  if (location.hash === apres) router(); else location.hash = apres;
 }
 
 // Une demande reçue devient un client : sa fiche (aussi sur le cell) et son voyage, déjà rempli.
@@ -973,11 +989,11 @@ async function pageClientsStudio(voirArchives = false) {
     };
   });
   app.querySelectorAll('[data-oublier]').forEach((b) => {
-    b.onclick = async () => {
-      if (!b.dataset.confirmer) { b.dataset.confirmer = '1'; b.classList.add('rouge-confirmer'); toast('Clique encore pour supprimer'); setTimeout(() => { delete b.dataset.confirmer; b.classList.remove('rouge-confirmer'); }, 4000); return; }
-      await liensDemande.oublierLien(b.dataset.oublier);
-      etat.liens = (await db.tous('liens')).filter((l) => !l.efface);
-      toast('Supprimé');
+    b.onclick = () => {
+      const id = b.dataset.oublier;
+      const l = etat.liens.find((x) => x.id === id);
+      etat.liens = etat.liens.filter((x) => x.id !== id);
+      effacerAvecAnnuler('Demande supprimée', () => liensDemande.oublierLien(id), () => { if (l) etat.liens = etat.liens.concat(l); });
       router();
     };
   });
@@ -1126,12 +1142,11 @@ async function pageCarnetStudio(id) {
 function demanderSuppressionVoyage(v) {
   const cl = clientDuVoyage(v);
   const avecClient = cl && voyagesDuClient(cl).length <= 1;
-  ouvrirModale('Supprimer ce voyage ?', `<p>« ${esc(v.titre)} » sera supprimé pour de bon.${avecClient ? ` Le client <b>${esc(nomDuClient(cl))}</b> sera aussi supprimé, ici et sur le cell.` : ''} Tes endroits, eux, restent.</p>`, async () => {
-    if (avecClient) await supprimerClient(cl); else await effacerEt('voyages', v.id);
-    toast(avecClient ? 'Voyage et client supprimés' : 'Voyage supprimé');
-    const ici = location.hash.startsWith(`#/voyage/${v.id}`);
-    if (ici) location.hash = avecClient ? '#/clients' : '#/'; else router();
-  }, { ok: 'Supprimer', danger: true });
+  // Pas de fenêtre « Es-tu sûr ? » : il disparaît, « Annuler » reste 5 s.
+  if (avecClient) { confirmerSuppressionClient(cl, location.hash.startsWith(`#/voyage/${v.id}`) ? '#/clients' : (location.hash || '#/')); return; }
+  etat.voyages = etat.voyages.filter((x) => x.id !== v.id);
+  effacerAvecAnnuler('Voyage supprimé', async () => { etat.voyages = etat.voyages.concat(v); await effacerEt('voyages', v.id); }, () => { etat.voyages = etat.voyages.concat(v); });
+  if (location.hash.startsWith(`#/voyage/${v.id}`)) location.hash = '#/'; else router();
 }
 
 function renommerVoyage(v) {
@@ -1380,7 +1395,9 @@ function ongletItineraire(v, zone, enregistrer, majCrumb) {
     } else if ('retirer' in b.dataset) {
       const nb = v.jours.filter((j) => j.etapeId === v.etapes[i].id).reduce((n, j) => n + j.items.length, 0);
       if (!nb) { v.etapes.splice(i, 1); appliquer(); return; }
-      ouvrirModale('Retirer cette ville ?', `<p>Elle contient ${pluriel(nb, 'endroit')}, qui seront retirés du voyage.</p>`, () => { v.etapes.splice(i, 1); appliquer(); }, { ok: 'Retirer', danger: true });
+      const jours = structuredClone(v.jours);
+      const [etape] = v.etapes.splice(i, 1); appliquer();
+      effacerAvecAnnuler(`${etape.ville || 'Ville'} retirée`, () => {}, () => { v.etapes.splice(i, 0, etape); v.jours = jours; appliquer(); }, { redessiner: () => {} });
     }
   });
   $('#ajout-etape').onclick = () => {
@@ -1648,7 +1665,7 @@ function ongletItineraire(v, zone, enregistrer, majCrumb) {
       { texte: 'Donner un titre', ico: 'pencil', action: () => zone.querySelector(`[data-titre-jour="${CSS.escape(j.id)}"]`)?.focus() },
       j.items.length > 2 && { texte: 'Meilleur ordre', ico: 'route', action: () => { j.items = meilleurOrdre(j.items); apresChangement(); toast('Journée remise dans le meilleur ordre'); } },
       '-',
-      retirables.length && { texte: 'Vider la journée', ico: 'trash-2', danger: true, action: () => ouvrirModale(`Vider le jour ${n + 1} ?`, `<p>${pluriel(retirables.length, 'endroit')} retiré${retirables.length > 1 ? 's' : ''} de cette journée. Tes endroits, eux, restent.</p>`, () => { j.items = j.items.filter((it) => it.choixClient); apresChangement(); toast('Journée vidée'); }, { ok: 'Vider', danger: true }) },
+      retirables.length && { texte: 'Vider la journée', ico: 'trash-2', danger: true, action: () => { const avant = j.items; j.items = j.items.filter((it) => it.choixClient); apresChangement(); effacerAvecAnnuler('Journée vidée', () => {}, () => { j.items = avant; apresChangement(); }, { redessiner: () => {} }); } },
     ] };
   });
   brancherMenu(zone, '[data-endroit]', (el) => {
@@ -2431,18 +2448,25 @@ function formulaireContributeur(c = null) {
   }, { ok: c ? 'Enregistrer' : 'Ajouter' });
   const suppr = document.getElementById('suppr-contrib');
   if (suppr) suppr.onclick = () => {
-    // Deux clics, pour ne pas le faire par erreur. Ses endroits déjà acceptés restent dans tes endroits.
-    if (!suppr.dataset.confirmer) { suppr.dataset.confirmer = '1'; suppr.innerHTML = `${icone('trash-2', { taille: 14 })} Cliquer encore pour supprimer ${esc(c.nom)}`; return; }
-    (async () => {
+    // Pas de deuxième clic : il disparaît, « Annuler » reste 5 s. Ses endroits déjà acceptés restent dans tes endroits.
+    const avant = { contributeurs: etat.contributeurs, paiements: etat.paiements, endroits: etat.endroits };
+    const siens = (x) => x.contributeurId === c.id;
+    const enAttenteDeLui = (x) => siens(x) && x.statut === 'en_attente';
+    etat.contributeurs = etat.contributeurs.filter((x) => x.id !== c.id);
+    etat.paiements = etat.paiements.filter((x) => !siens(x));
+    etat.endroits = etat.endroits.filter((x) => !enAttenteDeLui(x));
+    fermerModale();
+    effacerAvecAnnuler(`${c.nom.length > 26 ? `${c.nom.slice(0, 25)}…` : c.nom} supprimé`, async () => {
+      etat.contributeurs = etat.contributeurs.concat(c);
       await effacerEt('contributeurs', c.id);
-      for (const p of etat.paiements.filter((x) => x.contributeurId === c.id)) await effacerEt('paiements', p.id);
-      for (const e of etat.endroits.filter((x) => x.contributeurId === c.id && x.statut === 'en_attente')) {
-        await db.effacer('endroits', e.id);
-        sync.marquer(sync.cheminEndroit(e));
-      }
-      etat.endroits = etat.endroits.filter((x) => !(x.contributeurId === c.id && x.statut === 'en_attente'));
-      fermerModale(); toast('Éclaireur supprimé'); router();
-    })();
+      for (const p of avant.paiements.filter(siens)) { etat.paiements = etat.paiements.concat(p); await effacerEt('paiements', p.id); }
+      for (const e of avant.endroits.filter(enAttenteDeLui)) { await db.effacer('endroits', e.id); sync.marquer(sync.cheminEndroit(e)); }
+    }, () => {
+      etat.contributeurs = etat.contributeurs.concat(c);
+      etat.paiements = etat.paiements.concat(avant.paiements.filter(siens));
+      etat.endroits = etat.endroits.concat(avant.endroits.filter(enAttenteDeLui));
+    });
+    router();
   };
 }
 
@@ -2827,10 +2851,13 @@ function ongletPaiements(zone, bilans) {
     </div>`;
   zone.querySelectorAll('[data-payer]').forEach((b) => { b.onclick = () => formulairePaiement(b.dataset.payer); });
   zone.querySelectorAll('[data-effacer-paiement]').forEach((b) => {
-    b.onclick = () => ouvrirModale('Effacer ce paiement ?', '<p>Le montant redeviendra « à payer ».</p>', async () => {
-      await effacerEt('paiements', b.dataset.effacerPaiement);
+    b.onclick = () => {
+      const p = etat.paiements.find((x) => x.id === b.dataset.effacerPaiement);
+      if (!p) return;
+      etat.paiements = etat.paiements.filter((x) => x.id !== p.id);
+      effacerAvecAnnuler('Paiement effacé', async () => { etat.paiements = etat.paiements.concat(p); await effacerEt('paiements', p.id); }, () => { etat.paiements = etat.paiements.concat(p); });
       router();
-    }, { ok: 'Effacer', danger: true });
+    };
   });
 }
 
@@ -3114,7 +3141,7 @@ function brancherMenusStudio() {
       { texte: 'Créer le client', ico: 'user-plus', action: () => el.querySelector('[data-creer-client]')?.click() },
       { texte: 'Voir la demande', ico: 'eye', action: () => { location.hash = `#/demande/${l.code}`; } },
       '-',
-      { texte: 'Supprimer la demande', ico: 'trash-2', danger: true, action: () => ouvrirModale('Supprimer cette demande ?', '<p>Elle ne reviendra pas. Pratique pour tes tests.</p>', () => oublierEtRedessiner(l.id, 'Demande supprimée'), { ok: 'Supprimer', danger: true }) },
+      { texte: 'Supprimer la demande', ico: 'trash-2', danger: true, action: () => { etat.liens = etat.liens.filter((x) => x.id !== l.id); effacerAvecAnnuler('Demande supprimée', () => liensDemande.oublierLien(l.id), () => { etat.liens = etat.liens.concat(l); }); router(); } },
     ] };
   });
   brancherMenu(app, '[data-lien-attente]', (el) => {
