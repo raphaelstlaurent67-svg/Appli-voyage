@@ -676,3 +676,22 @@ html.arrivee-photo body::after {
 /* Consentement (Loi 25) : une ligne simple sous les coordonnées, avec le lien vers la politique. */
 .consentement { margin: 18px 0 0; font-size: 14px; line-height: 1.5; color: var(--doux); }
 .consentement a { color: var(--encre); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- 2026-12-29 : moins de choses qui tapent à l'œil ----------
+   Raph : « je veux juste qu'il y ait moins de choses qui tapent à l'œil ». Le texte suffit :
+   plus d'icônes décoratives sur les occasions, les styles et les envies ; un résumé sans petites boîtes. */
+.occasions .puce .ico, .bravo .ico, .style-carte > .ico, .styles-info dt .ico, .envie-ico, .cr-envies .ico { display: none; }
+.occasions .puce { gap: 0; }
+.style-carte { padding: 16px 6px 14px; }
+.style-carte b { margin-top: 0; }
+.envie-zone { padding: 14px 14px; }
+.idees { padding-left: 14px; }
+/* Résumé : un trait d'accent en moins, une ligne de texte au lieu de trois boîtes floutées. */
+.cr-haut { border-bottom: 0; }
+.cr-sur { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; opacity: .75; }
+.cr-ligne { margin-top: 8px; font-size: 15px; opacity: .85; }
+.cr-titre { font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 600; color: var(--doux); }
+.cr-envies { gap: 2px 16px; }
+.cr-envies span { background: none; padding: 0; gap: 4px; font-size: 14.5px; }
+.cr-envies b { min-width: 0; height: auto; padding: 0; background: none; color: var(--doux); font-weight: 600; font-size: 14.5px; display: inline; }
+.cr-envies b::before { content: '('; } .cr-envies b::after { content: ')'; }

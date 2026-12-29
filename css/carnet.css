@@ -581,3 +581,15 @@ img.img-ko { opacity: 0; }
 @media (max-width: 719px) {
   .fiche::before { content: ''; position: absolute; top: 8px; left: 50%; z-index: 3; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: rgba(255, 255, 255, 0.75); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
 }
+
+/* ---------- 2026-12-29 : moins de choses qui tapent à l'œil ----------
+   Raph : « je veux juste qu'il y ait moins de choses qui tapent à l'œil ». Moins de petites
+   majuscules espacées en doré, moins de pastilles, pas de halo lumineux. Le doré reste pour l'action. */
+.destination { font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--tx); opacity: .9; }
+.etat-compte span, .etat-rebours span { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--dim); }
+.etat-rebours b { font-size: 26px; letter-spacing: 0; color: var(--tx); }
+.soir-date span { padding: 0; background: none; color: var(--tx); font-weight: 700; font-size: 14px; letter-spacing: 0; text-transform: none; }
+.groupe h4 { font-size: 15px; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--tx); }
+.choix h4 { font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--dim); }
+.rdv-etiquette, .pc-sur, .lettre-de { font-size: 13px; letter-spacing: 0; text-transform: none; }
+.pc-sceau { box-shadow: none; }

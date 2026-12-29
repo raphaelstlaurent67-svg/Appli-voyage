@@ -778,7 +778,17 @@ function blocAFaire() {
     du > 0 && carte('#/contributeurs/paiements', 'wallet', formatArgent(du), 'à payer', 'Missions terminées', true),
   ].filter(Boolean);
   if (cartes.length) return `<div class="a-faire-grille">${cartes.join('')}</div>`;
+  // L'astuce des raccourcis : seulement les 5 premières fois qu'on ouvre le Studio, ensuite elle ne prend plus de place.
+  if (vuesAstuce() > 5) return '';
   return `<div class="astuces">${icone('lightbulb', { taille: 16 })}<span><b>Astuce :</b> <kbd>Ctrl</kbd> <kbd>K</kbd> pour tout trouver, <b>clic droit</b> sur n'importe quoi pour ses actions, <kbd>?</kbd> pour les raccourcis.</span></div>`;
+}
+
+function vuesAstuce() {
+  try {
+    let n = Number(localStorage.getItem('studio-astuce-vues')) || 0;
+    if (!sessionStorage.getItem('studio-astuce-comptee')) { n += 1; localStorage.setItem('studio-astuce-vues', String(n)); sessionStorage.setItem('studio-astuce-comptee', '1'); }
+    return n;
+  } catch (_) { return 0; }
 }
 
 function pageAccueil() {

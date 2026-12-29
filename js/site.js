@@ -140,8 +140,7 @@ function remplirTextes() {
   document.querySelectorAll('[data-t]').forEach((el) => { el.innerHTML = deux(TXT.fr[el.dataset.t], TXT.en[el.dataset.t], BLOCS.has(el.tagName)); });
   document.querySelectorAll('[data-marque]').forEach((el) => { el.textContent = MARQUE; });
   document.getElementById('destinations-liste').innerHTML = DESTINATIONS.map(([fr, en]) => `
-    <a class="destination" data-pays="${esc(fr)}" style="${PHOTOS_PAYS[fr] ? `--photo:url('${photo(PHOTOS_PAYS[fr], 700)}')` : ''}">${deux(fr, en)}</a>`).join('') + `
-    <button type="button" class="destination autre" id="autre-dest">${icone('search', { taille: 26 })}<b>${deux(TXT.fr.autreDest, TXT.en.autreDest)}</b></button>`;
+    <a class="destination" data-pays="${esc(fr)}" style="${PHOTOS_PAYS[fr] ? `--photo:url('${photo(PHOTOS_PAYS[fr], 700)}')` : ''}">${deux(fr, en)}</a>`).join('');
   // « En savoir plus » : une phrase courte, et le détail pour qui veut en lire plus.
   document.querySelectorAll('[data-plus]').forEach((el, i) => {
     const k = el.dataset.plus;
@@ -156,7 +155,6 @@ function remplirTextes() {
     <button type="button" class="carte-q" aria-pressed="false" style="--i:${i}">
       <span class="carte-int">
         <span class="face recto">
-          <span class="carte-num">${String(i + 1).padStart(2, '0')}</span>
           <span class="carte-question">${deux(q, TXT.en.faq[i][0], true)}</span>
         </span>
         <span class="face verso">
@@ -205,7 +203,8 @@ function brancherRecherche() {
     const premier = document.querySelector('#resultats-pays .resultat');
     if (premier) premier.click();
   };
-  document.getElementById('autre-dest').onclick = () => {
+  const autre = document.getElementById('autre-dest');
+  if (autre) autre.onclick = () => {
     champ.scrollIntoView({ block: 'center', behavior: 'smooth' });
     setTimeout(() => champ.focus({ preventScroll: true }), 350);
   };

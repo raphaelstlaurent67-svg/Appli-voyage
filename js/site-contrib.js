@@ -175,14 +175,16 @@ function afficher() {
   document.querySelectorAll('[data-langue]').forEach((b) => b.classList.toggle('choisi', b.dataset.langue === langue));
   document.getElementById('chiffres').innerHTML = t.chiffres.map(([n, txt]) => `<div><b>${esc(n)}</b><span>${esc(txt)}</span></div>`).join('');
   const g = GAINS;
-  document.getElementById('gains-liste').innerHTML = [
+  const zoneGains = document.getElementById('gains-liste');
+  if (zoneGains) zoneGains.innerHTML = [
     ['plane', t.g1t(), t.g1s, t.g1p, false],
     ['banknote', t.g2t(g.cachet, g.devise).trim(), t.g2s, t.g2p(), true],
     ['map-pin', t.g3t(ENDROITS_PAR_VILLE), t.g3s, t.g3p, false],
   ].map(([ico, titre, sous, p, hi]) => `<div class="gain ${hi ? 'hi' : ''}"><span class="gain-ico">${icone(ico, { taille: 22 })}</span><b>${esc(titre)}</b><small>${esc(sous)}</small><p>${esc(p)}</p></div>`).join('');
   document.getElementById('categories').innerHTML = t.cats.map(([k, titre, p]) => `<li><span class="cat-ico">${iconeCat(k, { taille: 22 })}</span><div><b>${esc(titre)}</b><p>${esc(p)}</p></div></li>`).join('');
   document.getElementById('regles-qualite').innerHTML = t.regles.map(([ico, titre, p]) => `<li><span>${icone(ico, { taille: 20 })}</span><div><b>${esc(titre)}</b><p>${esc(p)}</p></div></li>`).join('');
-  document.getElementById('rassure-insc').innerHTML = t.rassure.map((x) => `<li>${icone('check', { taille: 18, epaisseur: 2.6 })}<span>${esc(x)}</span></li>`).join('');
+  const zoneRassure = document.getElementById('rassure-insc');
+  if (zoneRassure) zoneRassure.innerHTML = t.rassure.map((x) => `<li>${icone('check', { taille: 18, epaisseur: 2.6 })}<span>${esc(x)}</span></li>`).join('');
   document.getElementById('faq-liste').innerHTML = t.faq.map(([q, r]) => `<details><summary>${esc(q)}${icone('chevron-down', { taille: 18 })}</summary><p>${esc(r)}</p></details>`).join('');
   formulaire();
 }
