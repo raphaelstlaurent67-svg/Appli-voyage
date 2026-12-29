@@ -1156,6 +1156,27 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') for (const f of [...effacementsEnAttente]) f();
 });
 
+// Même idée pour les clients et les demandes : pas de « Es-tu sûr ? ». Ça disparaît tout de suite,
+// une seule barre « Annuler » en bas, et c'est vraiment effacé après 5 s (ou quand on quitte l'appli).
+const masques = new Set();
+function effacerAvecAnnuler(ids, message, effacer, redessiner) {
+  premium.vibrer('fort');
+  ids.forEach((id) => masques.add(id));
+  let fait = false;
+  const final = async () => {
+    if (fait) return;
+    fait = true; effacementsEnAttente.delete(final);
+    await effacer();
+    ids.forEach((id) => masques.delete(id));
+  };
+  effacementsEnAttente.add(final);
+  toast(message, {
+    annuler: () => { if (fait) return; fait = true; effacementsEnAttente.delete(final); ids.forEach((id) => masques.delete(id)); redessiner(); },
+    quandExpire: final,
+  });
+  redessiner();
+}
+
 function menuEndroit(e, { apres } = {}) {
   const carteUrl = lienCarte(e);
   ouvrirFeuille(`
@@ -1837,9 +1858,9 @@ const depuis = (iso) => {
 };
 
 async function pageClients(onglet = 'clients') {
-  const tous = (await db.tous('carnets')).sort((a, b) => (b.modifieLe || '').localeCompare(a.modifieLe || ''));
+  const tous = (await db.tous('carnets')).filter((c) => !masques.has(c.id)).sort((a, b) => (b.modifieLe || '').localeCompare(a.modifieLe || ''));
   const actif = await db.lireReglage('carnetActif', null);
-  const liens = await liensDemande.tousLesLiens();
+  const liens = (await liensDemande.tousLesLiens()).filter((l) => !masques.has(l.id));
   const nouvelles = liens.filter((l) => (l.code && !l.carnetId && !l.vu) || aRelancer(l)).length;
   const surDemandes = onglet === 'demandes';
   app.innerHTML = `
@@ -1936,18 +1957,11 @@ async function pageClients(onglet = 'clients') {
   zone.querySelector('#sel-supprimer').onclick = () => {
     const n = selection.size;
     if (!n) return;
-    ouvrirFeuille(`${enteteFeuille(`Supprimer ${plur(n, 'client')} ?`)}
-      <div class="feuille-corps">
-        <p class="petit">Leur page ne s'ouvrira plus.</p>
-        <button type="button" class="bouton-danger plein" data-action="oui">${icone('trash-2', { taille: 18 })} Supprimer</button>
-      </div>`, async (e2) => {
-      if (!e2.target.closest('[data-action=oui]')) return;
-      for (const c of tous.filter((x) => selection.has(x.id))) await effacerCarnet(c);
-      fermerFeuille();
-      document.body.classList.remove('mode-selection');
-      toast(n > 1 ? `${n} clients supprimés` : 'Client supprimé');
-      pageClients();
-    });
+    const choisis = tous.filter((x) => selection.has(x.id));
+    selection = null;
+    document.body.classList.remove('mode-selection');
+    effacerAvecAnnuler(choisis.map((c) => c.id), n > 1 ? `${n} clients supprimés` : 'Client supprimé',
+      async () => { for (const c of choisis) await effacerCarnet(c); }, () => pageClients());
   };
   appuiLong(ul, '.carnet-ligne', (a) => {
     if (selection) return;
@@ -1962,8 +1976,7 @@ async function pageClients(onglet = 'clients') {
         ${ligneMenu('fini', c.actif ? 'archive' : 'refresh-cw', c.actif ? 'Archiver' : 'Ressortir (nouveau voyage)')}
         ${ligneMenu('selection', 'list', 'Sélectionner plusieurs')}
         ${ligneMenu('supprimer', 'trash-2', 'Supprimer', 'ligne-danger')}
-      </ul>
-      ${confirmerHtml(`Supprimer « ${esc(nom)} » ?`, 'Sa page ne s’ouvrira plus.', 'Supprimer')}`, async (ev) => {
+      </ul>`, async (ev) => {
       const b = ev.target.closest('[data-action]');
       if (!b) return;
       const act = b.dataset.action;
@@ -1977,23 +1990,13 @@ async function pageClients(onglet = 'clients') {
         pageClients();
       }
       else if (act === 'selection') { fermerFeuille(); entrerSelection(c.id); }
-      else if (act === 'supprimer') montrerConfirmer(b);
-      else if (act === 'non') cacherConfirmer();
-      else if (act === 'oui') { await effacerCarnet(c); fermerFeuille(); toast('Client supprimé'); pageClients(); }
+      else if (act === 'supprimer') { fermerFeuille(); effacerAvecAnnuler([c.id], `${nom.length > 26 ? `${nom.slice(0, 25)}…` : nom} supprimé`, () => effacerCarnet(c), () => pageClients()); }
     });
   });
 }
 
 // Petits morceaux communs des menus (appui long).
 const ligneMenu = (action, ico, texte, classe = '') => `<li><button type="button" class="ligne ligne-menu ${classe}" data-action="${action}">${icone(ico, { taille: 20 })}<span>${texte}</span></button></li>`;
-const confirmerHtml = (question, detail, oui) => `
-  <div class="confirmer" id="menu-confirmer" hidden>
-    <p><b>${question}</b>${detail ? `<span>${detail}</span>` : ''}</p>
-    <button type="button" class="bouton-danger plein" data-action="oui">${oui}</button>
-    <button type="button" class="bouton-secondaire" data-action="non">Annuler</button>
-  </div>`;
-function montrerConfirmer(b) { b.closest('ul').hidden = true; feuille.querySelector('#menu-confirmer').hidden = false; }
-function cacherConfirmer() { feuille.querySelector('.liste-choix').hidden = false; feuille.querySelector('#menu-confirmer').hidden = true; }
 
 // ----- Onglet Demandes : les formulaires envoyés et les demandes reçues -----
 const SOURCES = { instagram: 'Instagram', facebook: 'Facebook', bouche: 'Bouche à oreille', google: 'Google', courriel: 'Courriel ou appel', autre: 'Autre' };
@@ -2064,8 +2067,7 @@ async function ongletDemandes(zone, liens) {
         ${l.carnetId ? ligneMenu('fiche', 'user', 'Voir le client') : ''}
         ${!l.code && l.cle ? ligneMenu('recopier', 'copy', 'Copier le lien à nouveau') : ''}
         ${ligneMenu('effacer', 'trash-2', 'Supprimer', 'ligne-danger')}
-      </ul>
-      ${confirmerHtml('Supprimer cette demande ?', l.code ? '' : 'Le lien ne marchera plus.', 'Supprimer')}`, async (ev) => {
+      </ul>`, async (ev) => {
       const b = ev.target.closest('[data-action]');
       if (!b) return;
       if (b.dataset.action === 'voir') { fermerFeuille(); aller(`#/demande/${l.id}`); }
@@ -2081,9 +2083,7 @@ async function ongletDemandes(zone, liens) {
         const url = liensDemande.urlLien(location.href, l, { pour: courriel, tel });
         try { await navigator.clipboard.writeText(url); toast('Lien copié', { ton: 'ok' }); } catch (_) { window.prompt('Copie ce lien :', url); }
         fermerFeuille();
-      } else if (b.dataset.action === 'effacer') montrerConfirmer(b);
-      else if (b.dataset.action === 'non') cacherConfirmer();
-      else if (b.dataset.action === 'oui') { await liensDemande.oublierLien(l.id); fermerFeuille(); toast('Demande supprimée'); pageClients('demandes'); }
+      } else if (b.dataset.action === 'effacer') { fermerFeuille(); effacerAvecAnnuler([l.id], 'Demande supprimée', () => liensDemande.oublierLien(l.id), () => pageClients('demandes')); }
     });
   });
 }
@@ -2479,26 +2479,11 @@ async function pageCarnet(id, sous) {
   surChange('#c-tel', (el) => { c.tel = el.value.trim(); if (c.tel) db.ecrireReglage('telFiche', c.tel); });
   surChange('#c-fini', (el) => { c.actif = !el.checked; });
   ['#c-fini', '#c-ville'].forEach((s) => champ(s).addEventListener('change', () => setTimeout(recharger, 50)));
-  // Supprimer : une petite feuille claire qui demande de confirmer (comme le menu de la liste).
+  // Supprimer : pas de fenêtre « Es-tu sûr ? ». On revient à la liste et une barre « Annuler » reste 5 s.
   const supprimer = () => {
-    premium.vibrer('moyen');
-    ouvrirFeuille(`
-      <div class="confirmer confirmer-seul">
-        <span class="confirmer-ico">${icone('trash-2', { taille: 24 })}</span>
-        <p><b>Supprimer ${esc(c.client?.nom || c.client?.prenom || 'ce client')} ?</b><span>Sa page « Mon voyage » ne s’ouvrira plus. Ça ne peut pas être annulé.</span></p>
-        <button type="button" class="bouton-danger plein" data-action="oui">Supprimer</button>
-        <button type="button" class="bouton-secondaire" data-action="non">Annuler</button>
-      </div>`, async (ev) => {
-      const b = ev.target.closest('[data-action]');
-      if (!b) return;
-      if (b.dataset.action === 'non') { fermerFeuille(true); return; }
-      premium.occupe(b);
-      await effacerCarnet(c);
-      premium.vibrer('succes');
-      fermerFeuille();
-      toast('Client supprimé', { ton: 'ok' });
-      revenir('#/clients');
-    });
+    const nom = c.client?.nom || c.client?.prenom || 'Client';
+    revenir('#/clients');
+    effacerAvecAnnuler([c.id], `${nom.length > 26 ? `${nom.slice(0, 25)}…` : nom} supprimé`, () => effacerCarnet(c), () => { if (location.hash.startsWith('#/clients')) pageClients(); });
   };
   app.querySelector('#supprimer-haut').onclick = supprimer;
   app.querySelector('#supprimer-carnet').onclick = supprimer;
